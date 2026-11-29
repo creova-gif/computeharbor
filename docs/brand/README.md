@@ -12,6 +12,9 @@ truth: Paper file **"ComputeHarbor — Brand Identity System"**
 | `tokens.css` | CSS custom properties, byte-equivalent to `tokens.json`. |
 | `berth-mark.svg` | Primary mark: C-bracket wall + workload node + lane + copper checkpoint tick. |
 | `berth-mark-favicon.svg` | Small-size variant: node removed below 32px; wall, lane, and tick carry the mark. |
+| `render_mark.py` | Deterministic PNG renderer (Pillow) — regenerates every `*.png` in this directory from the canonical geometry. |
+| `favicon-16/24/32/48.png` | Transparent favicon set; 16/24px use the node-dropped variant. |
+| `apple-touch-icon-180.png`, `icon-64-dark.png`, `icon-512.png` | Tiled icon variants (basalt tile where noted). |
 
 ## Rules
 

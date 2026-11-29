@@ -60,6 +60,23 @@ def test_svgs_are_well_formed_and_on_palette() -> None:
             assert color.upper() in palette, f"{name} uses off-palette {color}"
 
 
+def test_generated_pngs_exist_with_expected_dimensions() -> None:
+    expected = {
+        "favicon-16.png": 16,
+        "favicon-24.png": 24,
+        "favicon-32.png": 32,
+        "favicon-48.png": 48,
+        "icon-64-dark.png": 64,
+        "apple-touch-icon-180.png": 180,
+        "icon-512.png": 512,
+    }
+    for name, size in expected.items():
+        data = (BRAND_DIR / name).read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{name} is not a PNG"
+        width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+        assert (width, height) == (size, size), f"{name} is {width}x{height}, want {size}x{size}"
+
+
 def test_favicon_variant_drops_the_node() -> None:
     full = (BRAND_DIR / "berth-mark.svg").read_text()
     small = (BRAND_DIR / "berth-mark-favicon.svg").read_text()

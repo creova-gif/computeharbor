@@ -49,3 +49,7 @@ All contributions must follow the standards in [`AGENTS.md`](AGENTS.md):
    - **Python:** Target Python 3.12+, use Pydantic v2 for data models, pass `ruff check` and `mypy --strict`, and never swallow errors with bare `except Exception: pass`.
 3. **Tests:** Include deterministic unit tests for every behavior change. Do not report benchmark numbers without running them.
 4. **Security:** Never commit `.env` files, API keys, or PII/PHI fixtures.
+
+## Code of Conduct
+
+This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md).

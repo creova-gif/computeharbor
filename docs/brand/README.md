@@ -11,10 +11,16 @@ truth: Paper file **"ComputeHarbor — Brand Identity System"**
 | `tokens.json` | Canonical token set: color, state colors, type, layout. |
 | `tokens.css` | CSS custom properties, byte-equivalent to `tokens.json`. |
 | `berth-mark.svg` | Primary mark: C-bracket wall + workload node + lane + copper checkpoint tick. |
+| `berth-mark-light.svg` | Bone (`#F2EEE3`) shapes for dark surfaces; copper tick retained. |
+| `berth-mark-dark.svg` | Ink (`#1C2624`) shapes for light surfaces; copper tick retained. |
+| `berth-mark-mono.svg` | Single-color variant — all shapes ink, including the tick (print/engrave contexts). |
 | `berth-mark-favicon.svg` | Small-size variant: node removed below 32px; wall, lane, and tick carry the mark. |
+| `computeharbor-lockup-dark.svg` | Horizontal lockup (mark + Space Grotesk wordmark) for light surfaces. |
+| `computeharbor-lockup-light.svg` | Horizontal lockup for dark surfaces (bone mark + wordmark). |
 | `render_mark.py` | Deterministic PNG renderer (Pillow) — regenerates every `*.png` in this directory from the canonical geometry. |
 | `favicon-16/24/32/48.png` | Transparent favicon set; 16/24px use the node-dropped variant. |
 | `apple-touch-icon-180.png`, `icon-64-dark.png`, `icon-512.png` | Tiled icon variants (basalt tile where noted). |
+| `og-image-1200x630.png` | Social/OG tile: basalt field, bone mark left-docked, lane + checkpoint tick extension. |
 
 ## Rules
 

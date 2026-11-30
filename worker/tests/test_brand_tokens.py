@@ -45,8 +45,8 @@ def test_css_state_colors_match_json() -> None:
 
 def test_svgs_are_well_formed_and_on_palette() -> None:
     palette = _flat_json_hexes()
-    for name in ("berth-mark.svg", "berth-mark-favicon.svg"):
-        root = ET.parse(BRAND_DIR / name).getroot()
+    for path in sorted(BRAND_DIR.glob("*.svg")):
+        root = ET.parse(path).getroot()
         assert root.tag.endswith("svg")
         colors = [
             color
@@ -55,26 +55,32 @@ def test_svgs_are_well_formed_and_on_palette() -> None:
             for key in ("fill", "stroke")
             if (color := el.attrib.get(key)) is not None and color != "none"
         ]
-        assert colors, f"{name} has no shapes"
+        assert colors, f"{path.name} has no shapes"
         for color in colors:
-            assert color.upper() in palette, f"{name} uses off-palette {color}"
+            assert color.upper() in palette, f"{path.name} uses off-palette {color}"
+
+
+def test_mono_variant_uses_a_single_color() -> None:
+    svg = (BRAND_DIR / "berth-mark-mono.svg").read_text()
+    assert {m.upper() for m in HEX_RE.findall(svg)} == {"#1C2624"}
 
 
 def test_generated_pngs_exist_with_expected_dimensions() -> None:
     expected = {
-        "favicon-16.png": 16,
-        "favicon-24.png": 24,
-        "favicon-32.png": 32,
-        "favicon-48.png": 48,
-        "icon-64-dark.png": 64,
-        "apple-touch-icon-180.png": 180,
-        "icon-512.png": 512,
+        "favicon-16.png": (16, 16),
+        "favicon-24.png": (24, 24),
+        "favicon-32.png": (32, 32),
+        "favicon-48.png": (48, 48),
+        "icon-64-dark.png": (64, 64),
+        "apple-touch-icon-180.png": (180, 180),
+        "icon-512.png": (512, 512),
+        "og-image-1200x630.png": (1200, 630),
     }
-    for name, size in expected.items():
+    for name, dims in expected.items():
         data = (BRAND_DIR / name).read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{name} is not a PNG"
         width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
-        assert (width, height) == (size, size), f"{name} is {width}x{height}, want {size}x{size}"
+        assert (width, height) == dims, f"{name} is {width}x{height}, want {dims}"
 
 
 def test_favicon_variant_drops_the_node() -> None:

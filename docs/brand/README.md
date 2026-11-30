@@ -36,7 +36,9 @@ truth: Paper file **"ComputeHarbor — Brand Identity System"**
   *measured, local, Apple Silicon* (median, n=5) — never present it as
   production GPU latency.
 - Fonts: Space Grotesk (display), Inter (body), JetBrains Mono (code/data) —
-  all open-licensed; load from Google Fonts or self-host.
+  all open-licensed; load from Google Fonts or self-host. The lockup SVGs use
+  live `<text>` (Space Grotesk, sans-serif fallback) — for pixel-faithful
+  exports, convert text to outlines before distribution.
 
 Parity between `tokens.css` and `tokens.json` is enforced by
 `worker/tests/test_brand_tokens.py`.

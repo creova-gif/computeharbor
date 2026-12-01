@@ -26,7 +26,7 @@ truth: Paper file **"ComputeHarbor — Brand Identity System"**
 
 - **State colors map 1:1 to the coordinator state machine**
   (`pkg/orchestrator/coordinator.go`): `QUEUED → RUNNING → CHECKPOINTING →
-  MIGRATING → COMPLETED/FAILED`. Do not introduce additional state colors.
+  MIGRATING → COMPLETED/FAILED/CANCELLED`. Do not introduce additional state colors.
 - **Copper (`#B26A3B`) is reserved** for committed-checkpoint cues — the tick in
   the mark, checkpoint-confirmed states. Do not use it as a generic accent.
 - **Favicon variant** applies below 32px (node dropped); the full mark applies

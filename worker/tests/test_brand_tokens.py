@@ -9,10 +9,11 @@ from pathlib import Path
 from typing import Any, cast
 
 BRAND_DIR = Path(__file__).resolve().parents[2] / "docs" / "brand"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+COORDINATOR_GO = REPO_ROOT / "pkg" / "orchestrator" / "coordinator.go"
 HEX_RE = re.compile(r"#[0-9A-Fa-f]{6}\b")
 CSS_VAR_RE = re.compile(r"--ch-([a-z0-9-]+):\s*([^;]+);")
-
-EXPECTED_STATES = {"QUEUED", "RUNNING", "CHECKPOINTING", "MIGRATING", "COMPLETED", "FAILED"}
+JOB_STATUS_RE = re.compile(r'JobStatus = "([A-Z]+)"')
 
 
 def _tokens() -> dict[str, Any]:
@@ -23,10 +24,19 @@ def _flat_json_hexes() -> set[str]:
     return {m.upper() for m in HEX_RE.findall(json.dumps(_tokens()))}
 
 
+def _coordinator_states() -> set[str]:
+    return set(JOB_STATUS_RE.findall(COORDINATOR_GO.read_text()))
+
+
 def test_tokens_json_covers_all_job_states() -> None:
     state_map = _tokens()["stateMap"]
     assert isinstance(state_map, dict)
-    assert set(state_map) == EXPECTED_STATES
+    assert set(state_map) == _coordinator_states()
+
+
+def test_color_state_keys_match_coordinator_states() -> None:
+    state = cast(dict[str, str], _tokens()["color"]["state"])
+    assert set(state) == {s.lower() for s in _coordinator_states()}
 
 
 def test_css_color_values_match_json() -> None:

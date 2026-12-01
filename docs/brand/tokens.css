@@ -27,6 +27,7 @@
   --ch-state-migrating: #4E7183;
   --ch-state-completed: #2E7D6B;
   --ch-state-failed: #B0492F;
+  --ch-state-cancelled: #5A6663;
 
   /* Supporting semantic colors */
   --ch-ochre: #C08A28;   /* warning, checkpoint-in-progress */

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Live SIGTERM Demo (`Makefile`, `tests/chaos/`):** `make demo` runs the 15-preemption chaos benchmark with live per-trial progress output, JSON report, and human summary for sales/customer calls.
+- **Discovery Wave Assets (`docs/discovery/`):** Anonymized prospect list, conversation log, scoring rubric, savings-report template, and outreach script for the 2026-12 discovery wave.
+- **Marketing Site (`site/`):** Self-contained on-brand landing page with verified benchmark numbers and catalog-priced savings table; deploys to GitHub Pages via `.github/workflows/pages.yml`.
+- **CANCELLED Brand State (`docs/brand/`):** `cancelled` token (`#5A6663`) completing 1:1 coverage of the coordinator state machine; parity test now derives expected states from `pkg/orchestrator/coordinator.go`.
+
+### Fixed
+- **macOS Editable Install Docs (`README.md`):** Documented `chflags -R nohidden .venv` workaround for Python ≥3.12 skipping hidden `.pth` files (cpython#148121).
+
 ## [0.2.3] - 2026-11-26
 
 ### Added

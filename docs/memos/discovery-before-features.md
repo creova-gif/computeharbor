@@ -24,13 +24,11 @@ Mode: Discovery
 
 ## KILL/CONTINUE
 
-By 2026-12-14, a conversation **qualifies** iff both kill criteria are true: spend ≥$2k/month on GPU compute AND living with an active hand-rolled preemption/checkpoint workaround — babysat checkpoints, retry scripts, shard re-runs (a pure "we avoid spot" policy qualifies only if they state they'd adopt spot given reliable recovery). A preemption incident in the last 30 days corroborates but is not required. Log actual spend; flag <$10k/mo as weak economics for the fee model — at 60% savings × 10–15% fee, a $2k/mo spender yields only $120–270/mo, so the spend distribution is itself an output.
+By 2026-12-14, a conversation **qualifies** iff both kill criteria are true: spend ≥$2k/month on GPU compute AND living with an active hand-rolled preemption/checkpoint workaround — babysat checkpoints, retry scripts, shard re-runs (a pure "we avoid spot" policy qualifies only if they state they'd adopt spot given reliable recovery). A preemption incident in the last 30 days corroborates but is not required. Log actual spend; flag <$10k/mo as weak economics for the fee model — at 60% savings × 10–15% fee, a $2k/mo spender yields only $120–180/mo, so the spend distribution is itself an output.
 
 **Outcome rules (channel failure ≠ falsified demand):**
-- ≥10 completed AND ≥5 qualifying AND ≥1 concrete next step (pilot, technical deep-dive, workload handoff) → **strong continue**
-- ≥10 completed AND ≥5 qualifying but no next step → **weak continue**: one 7-day cycle to convert a qualifier into a next step
-- ≥10 completed AND <5 qualifying → **demand falsified → change direction**
 - <10 completed → **channel failure → fix the channel** (one 7-day extension OR a new/warmed list); it does not falsify demand
+- Otherwise (≥10 completed): **strong continue** requires ≥5 qualifying AND ≥1 next step AND ≥2 qualifiers at ≥$10k/mo; **weak continue** = ≥5 qualifying but any strong-continue condition unmet → one 7-day cycle to convert; **change direction** = <5 qualifying
 - Segment rule: require ≥2 qualifying in the pursued segment; pursued = higher qualifying rate; on a tie the operator picks and logs the reason
 - "Change direction" = stop the spot-orchestration wedge and revisit product direction in a new office-hours/memo session — not "keep iterating on the same pitch"
 

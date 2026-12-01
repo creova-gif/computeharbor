@@ -12,12 +12,18 @@ Prospect provides either:
 
 ```
 make build
-./bin/computeharbor -gpu <catalog-pool-id> -count <GPUs> -hours <monthly active GPU-hours> \
-  -preemptions <expected/mo> -recovery-sec 21 -fee 0.15
+./bin/computeharbor -gpu <catalog-pool-id> -count <GPUs per job> \
+  -hours <per-GPU active hours/mo> -preemptions <expected during window> \
+  -recovery-sec 2 -fee 0.15
 ```
 
-- `recovery-sec 21` ≈ measured 20.9ms median recovery rounded up to a conservative per-preemption resume cost (verify current benchmark before quoting).
-- `-fee 0.15` — the commercial fee is 15% of verified savings. The calculator's `MeetsTargetSavings` gate is hardcoded at 0.60 gross; at a 15% fee the net is ~51% — **do not quote MeetsTargetSavings verbatim; quote NetSavingsFraction and GrossSavingsFraction separately and disclose both.**
+Flag semantics (verified against `control-plane/cmd/computeharbor/main.go` + `pkg/cost/calculator.go`):
+
+- `-hours` is **per-GPU** active hours — the calculator multiplies `hours × count`. If the prospect reports aggregate GPU-hours/month, **divide by `-count`** before passing it, or the estimate doubles.
+- `-count` = GPUs per job. The audit ask is spend + GPU type + GPU-hours; if GPU count is unknown, ask once — do not guess silently. If they can't say, run `-count 1` and disclose "single-GPU assumption" in the report.
+- `-preemptions` = expected preemptions during the modeled window (not per-GPU, not per-month unless hours is monthly).
+- `-recovery-sec 2` = 2s conservative per-preemption allowance (checkpoint restore measured at ~20–30ms median in the SIGTERM benchmark; the extra covers reschedule + startup). Must be ≤30 — larger values error out.
+- `-fee 0.15` — the commercial fee is 15% of **gross savings**. The calculator's `MeetsTargetSavings` gate is hardcoded at 0.60 net; at a 15% fee the net is ~51% — **do not quote MeetsTargetSavings verbatim; quote NetSavingsFraction and GrossSavingsFraction separately and disclose both.**
 
 ## GPU mapping (unknown-SKU fallback — REQUIRED)
 
@@ -52,14 +58,16 @@ actual savings will differ.
 ## Estimate (catalog-priced)
 - On-demand cost:        $<OnDemandCostUSD>
 - Raw spot cost:         $<RawSpotCostUSD>
-- Gross savings:         $<GrossSavingsUSD>  (<GrossSavingsFraction>% of on-demand)
+- Gross savings:         $<GrossSavingsUSD>  (<GrossSavingsFraction × 100>% of on-demand)
 - Platform fee (15%):    $<PlatformFeeUSD>
 - Net cost to you:       $<NetCustomerCostUSD>
-- Net savings:           <NetSavingsFraction>%
+- Net savings:           <NetSavingsFraction × 100>%
+
+(All `*Fraction` fields are 0–1 ratios — multiply by 100 before writing the %.)
 
 ## What this assumes
-- Recovery/resume overhead ≈ 21s per preemption (measured benchmark: median
-  20.9ms checkpoint restore; conservative allowance for reschedule+startup).
+- Recovery/resume allowance ≈ 2s per preemption (measured benchmark: ~20–30ms
+  median checkpoint restore; allowance covers reschedule + startup).
 - 100% loss/adapter parity on resume (verified: 15-SIGTERM chaos benchmark,
   0 parity failures).
 - Spot capacity availability at catalog rates.

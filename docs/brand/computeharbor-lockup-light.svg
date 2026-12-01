@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 128" role="img" aria-label="ComputeHarbor wordmark lockup, for dark surfaces">
+  <path d="M 66 26 H 26 V 102 H 66" fill="none" stroke="#F2EEE3" stroke-width="27"/>
+  <rect x="44" y="49" width="33" height="33" fill="#F2EEE3"/>
+  <rect x="72" y="56" width="33" height="17" fill="#F2EEE3"/>
+  <rect x="105" y="51" width="15" height="27" fill="#B26A3B"/>
+  <text x="168" y="86" font-family="Space Grotesk, sans-serif" font-size="58" font-weight="600" letter-spacing="-1" fill="#F2EEE3">ComputeHarbor</text>
+</svg>

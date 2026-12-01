@@ -1,0 +1,51 @@
+/* ComputeHarbor design tokens — source of truth: docs/brand/tokens.json
+   Keep this file byte-equivalent to the JSON token set; tests/chaos-free
+   parity check lives in worker/tests/test_brand_tokens.py. */
+
+:root {
+  /* Surfaces */
+  --ch-bone: #F2EEE3;    /* page background */
+  --ch-surface: #FBFAF5; /* cards, panels */
+  --ch-basalt: #131917;  /* dark surfaces, code blocks, OG tiles */
+  --ch-basalt-2: #1C2623; /* dark surface variant */
+  --ch-fog: #DDD9CB;     /* borders, hairlines */
+  --ch-fog-dark: #2C3833; /* hairlines on dark surfaces */
+
+  /* Ink & text */
+  --ch-ink: #1C2624;     /* primary text */
+  --ch-ink-muted: #5A6663; /* secondary text, captions (= --ch-ink-60) */
+
+  /* Brand accents */
+  --ch-patina: #2E7D6B;  /* primary brand, mark wall, COMPLETED */
+  --ch-patina-deep: #1F5A4C; /* mark on light, pressed states */
+  --ch-copper: #B26A3B;  /* checkpoint tick, committed-checkpoint cue */
+
+  /* Job lifecycle (mirrors pkg/orchestrator state machine) */
+  --ch-state-queued: #5A6663;
+  --ch-state-running: #4E7183;
+  --ch-state-checkpointing: #C08A28;
+  --ch-state-migrating: #4E7183;
+  --ch-state-completed: #2E7D6B;
+  --ch-state-failed: #B0492F;
+
+  /* Supporting semantic colors */
+  --ch-ochre: #C08A28;   /* warning, checkpoint-in-progress */
+  --ch-rust: #B0492F;    /* failure, dead-letter, revoked */
+  --ch-slate: #4E7183;   /* running, in-flight, informational */
+
+  /* Type ramp */
+  --ch-font-display: "Space Grotesk", sans-serif;
+  --ch-font-body: "Inter", sans-serif;
+  --ch-font-mono: "JetBrains Mono", monospace;
+
+  --ch-text-display-lg: 56px;
+  --ch-text-display-sm: 34px; /* mobile */
+  --ch-text-body: 14px;
+  --ch-text-evidence: 10.5px; /* footnotes/disclaimers, mono */
+
+  /* Spacing & layout */
+  --ch-space-unit: 8px;
+  --ch-radius-card: 8px;
+  --ch-radius-chip: 4px;
+  --ch-touch-target: 44px; /* WCAG 2.2 minimum */
+}

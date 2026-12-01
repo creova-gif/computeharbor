@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,7 @@ def run_os_sigterm_chaos_trial(
     target_steps: int = 30,
     preemptions: int = 3,
     step_delay_sec: float = 0.015,
+    on_preemption: Callable[[int, float], None] | None = None,
 ) -> dict[str, Any]:
     env = os.environ.copy()
     worker_src = str(Path(__file__).resolve().parents[2] / "worker" / "src")
@@ -105,6 +107,8 @@ def run_os_sigterm_chaos_trial(
         recovery_latencies_ms.append(round(t_recovered, 3))
         flush_latencies_ms.append(round(summary.flush_duration_ms, 3))
         preempted_steps.append(summary.completed_step)
+        if on_preemption is not None:
+            on_preemption(cycle, t_recovered)
 
     final_summary_file = work_dir / "summary_final.json"
     final_cmd = [
@@ -157,11 +161,16 @@ def run_os_sigterm_chaos_trial(
     }
 
 
-def run_alternating_benchmark(trials: int = 5) -> dict[str, Any]:
+def run_alternating_benchmark(
+    trials: int = 5,
+    *,
+    on_preemption: Callable[[int, float], None] | None = None,
+    on_trial: Callable[[int, dict[str, Any]], None] | None = None,
+) -> dict[str, Any]:
     trial_results: list[dict[str, Any]] = []
     for i in range(trials):
         with tempfile.TemporaryDirectory(prefix=f"ch_bench_{i}_") as tmp:
-            res = run_os_sigterm_chaos_trial(Path(tmp))
+            res = run_os_sigterm_chaos_trial(Path(tmp), on_preemption=on_preemption)
             if not (
                 res["loss_curve_parity_100pct"]
                 and res["adapter_a_sha256_parity"]
@@ -169,6 +178,8 @@ def run_alternating_benchmark(trials: int = 5) -> dict[str, Any]:
             ):
                 raise AssertionError(f"Parity failure on trial {i}: {res}")
             trial_results.append(res)
+            if on_trial is not None:
+                on_trial(i + 1, res)
 
     all_recoveries = [ms for r in trial_results for ms in r["recovery_latencies_ms"]]
     all_flushes = [ms for r in trial_results for ms in r["flush_latencies_ms"]]
@@ -198,5 +209,47 @@ def test_subprocess_three_os_sigterm_preemptions_parity(tmp_path: Path) -> None:
     assert report["final_loss"] < report["initial_loss"]
 
 
+def test_demo_main_entrypoint_smoke() -> None:
+    script = Path(__file__).resolve()
+    env = os.environ.copy()
+    worker_src = str(script.parents[2] / "worker" / "src")
+    existing_py = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = f"{worker_src}:{existing_py}" if existing_py else worker_src
+    proc = subprocess.run(
+        [sys.executable, str(script), "1"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "SIGTERM 1/3" in proc.stdout
+    assert "recovery_ms_median" in proc.stdout
+
+
 if __name__ == "__main__":
-    sys.stdout.write(json.dumps(run_alternating_benchmark(5), indent=2) + "\n")
+    trials = int(sys.argv[1]) if len(sys.argv) > 1 else 5
+    total_preemptions = trials * 3
+    seen = 0
+
+    def _preemption(cycle: int, recovery_ms: float) -> None:
+        global seen
+        seen += 1
+        print(
+            f"SIGTERM {seen}/{total_preemptions} — recovered in {recovery_ms:.1f}ms",
+            flush=True,
+        )
+
+    def _trial(i: int, res: dict[str, Any]) -> None:
+        med = statistics.median(res["recovery_latencies_ms"])
+        print(f"trial {i}/{trials} — parity OK, recovery median {med:.1f}ms", flush=True)
+
+    report = run_alternating_benchmark(trials, on_preemption=_preemption, on_trial=_trial)
+    print(json.dumps(report, indent=2))
+    print(
+        f"\n{report['total_preemptions_tested']} SIGTERMs — "
+        f"recovery median {report['recovery_ms_median']}ms "
+        f"(max {report['recovery_ms_max']}ms, SLA {report['sla_ceiling_ms']:.0f}ms) — "
+        "100% loss/adapter parity",
+        flush=True,
+    )

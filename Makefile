@@ -6,7 +6,7 @@ RUFF := $(VENV_BIN)/ruff
 BIN_DIR := bin
 BINARY := $(BIN_DIR)/computeharbor
 
-.PHONY: build test test-go test-py test-e2e lint bench chaos clean
+.PHONY: build test test-go test-py test-e2e lint bench chaos demo clean
 
 build:
 	@mkdir -p $(BIN_DIR)
@@ -25,6 +25,10 @@ test-e2e:
 
 chaos:
 	$(PYTEST) tests/chaos
+
+demo:
+	@test -x $(VENV_BIN)/python || { echo "demo: .venv missing — create it and 'pip install -e \".[dev]\"' first"; exit 1; }
+	PYTHONPATH=worker/src $(VENV_BIN)/python tests/chaos/test_sigterm_preemption.py
 
 lint:
 	@unformatted="$$(gofmt -l pkg control-plane)"; \

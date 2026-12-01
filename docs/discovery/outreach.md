@@ -15,6 +15,8 @@ Two asks, one per prospect. Savings audit is the CTA; the conversation is the fa
 > isn't required), and you get a number back within 24h. No strings, no demo
 > pitch.
 >
+> The benchmark numbers are reproducible: https://creova-gif.github.io/computeharbor/
+>
 > Want me to run it?
 
 ## Fallback ask — the open question (if they decline the audit)

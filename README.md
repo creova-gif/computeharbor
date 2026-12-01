@@ -32,6 +32,8 @@ uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev]"
 
 Installing the Python package exposes three console scripts: `computeharbor-worker`, `computeharbor-supervisor`, and `computeharbor-batch`.
 
+> **macOS troubleshooting:** if console scripts or `import computeharbor_worker` fail with `ModuleNotFoundError` inside `.venv`, macOS may have flagged the venv hidden (`UF_HIDDEN`), which makes Python ≥3.12 skip the editable-install `.pth` file. Fix: `chflags -R nohidden .venv` ([cpython#148121](https://github.com/python/cpython/issues/148121)).
+
 ## Quickstart
 
 Start the control plane, then run the Python quickstart ([`examples/quickstart.py`](examples/quickstart.py)) or Go client ([`examples/control_plane_client.go`](examples/control_plane_client.go)):

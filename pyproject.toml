@@ -1,12 +1,24 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "computeharbor-worker"
-version = "0.1.0"
+version = "0.2.3"
 description = "ComputeHarbor Spot-GPU & Edge LLM LoRA Checkpoint Worker"
+readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Creova" }]
+keywords = ["llm", "fine-tuning", "lora", "spot-gpu", "checkpointing", "preemption"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: System :: Distributed Computing",
+]
 dependencies = [
     "numpy>=2.0",
     "pydantic>=2.9",
@@ -19,6 +31,11 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.6",
 ]
+
+[project.urls]
+Homepage = "https://github.com/creova-gif/computeharbor"
+Repository = "https://github.com/creova-gif/computeharbor"
+Documentation = "https://github.com/creova-gif/computeharbor/tree/main/docs"
 
 [project.scripts]
 computeharbor-worker = "computeharbor_worker.daemon:main"

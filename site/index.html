@@ -132,17 +132,19 @@
   <div class="wrap">
     <h2>Sixty-second quickstart</h2>
     <p class="sub">Control plane + worker, local or Kubernetes.</p>
-    <div class="codeblock"><span class="c"># control plane</span>
-./bin/computeharbor serve -addr :8080
+    <div class="codeblock"><span class="c"># control plane — binary, container, or go install</span>
+docker run -p 8080:8080 ghcr.io/creova-gif/computeharbor-control-plane:latest
+<span class="c"># or: go install github.com/creova-gif/computeharbor/control-plane/cmd/computeharbor@latest</span>
 
-<span class="c"># supervised LoRA job with automatic spot failover</span>
-.venv/bin/python examples/quickstart.py
-
-<span class="c"># or the raw worker</span>
-.venv/bin/computeharbor-worker \
+<span class="c"># worker package — PyPI, no clone needed</span>
+pip install computeharbor-worker
+computeharbor-worker \
   --control-plane-url http://127.0.0.1:8080 \
   --org-id org-demo --job-id job-001 \
-  --checkpoint-dir /tmp/ckpt --target-steps 30</div>
+  --checkpoint-dir /tmp/ckpt --target-steps 30
+
+<span class="c"># supervised LoRA job with automatic spot failover (repo checkout)</span>
+.venv/bin/python examples/quickstart.py</div>
     <p style="margin-top:24px;"><a class="btn btn-primary" href="https://github.com/creova-gif/computeharbor#quickstart">Full quickstart →</a></p>
   </div>
 </section>

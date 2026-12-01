@@ -11,14 +11,30 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go 1.23+](https://img.shields.io/badge/Go-1.23+-00ADD8.svg)](go.mod)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12+-3776AB.svg)](pyproject.toml)
-[![Release](https://img.shields.io/badge/Release-v0.2.3-green.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v0.2.4-green.svg)](CHANGELOG.md)
 </div>
 
 ComputeHarbor orchestrates LoRA fine-tuning and batch inference across preemptible spot GPU pools. When a provider sends `SIGTERM` for a 30-second spot eviction, the worker flushes only the mutable LoRA adapter matrices, AdamW moment buffers, and PRNG state in Safetensors format via an atomic write-and-rename commit.
 
 ## Installation
 
-Requires **Go 1.23+** and **Python 3.12+**.
+Requires **Go 1.23+** and **Python 3.12+** for source builds, or just Docker for the container path.
+
+Prebuilt artifacts are published on every `v*` tag:
+
+```bash
+# Python worker package (console scripts: computeharbor-worker, -supervisor, -batch)
+pip install computeharbor-worker          # PyPI
+
+# Control plane + worker container images
+docker pull ghcr.io/creova-gif/computeharbor-control-plane:latest
+docker pull ghcr.io/creova-gif/computeharbor-worker:latest
+
+# Go binaries (linux/darwin amd64+arm64) on GitHub Releases
+go install github.com/creova-gif/computeharbor/control-plane/cmd/computeharbor@latest
+```
+
+Or build from source:
 
 ```bash
 # Build the Go control-plane CLI

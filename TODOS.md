@@ -27,3 +27,11 @@
 **Depends on:** Pricing data per SKU/provider; the T2 report template must stay valid with the fallback until then
 
 ## Completed
+
+### Publish worker to PyPI + container images to GHCR
+
+**What:** `computeharbor-worker` on PyPI via trusted publishing (OIDC, `release.yml`, `pypi` environment) and both images to `ghcr.io/creova-gif/` on every `v*` tag.
+
+**Why:** Distribution was source-only — no way for a prospect to `pip install` or `docker pull` without cloning.
+
+**Done:** v0.2.4 released 2026-12-01 — PyPI trusted publisher registered, `computeharbor-worker 0.2.4` live (wheel + sdist), `computeharbor-control-plane`/`computeharbor-worker` images on GHCR, GitHub Release binaries. Skip-if-exists guard handles re-runs.

@@ -668,11 +668,15 @@ components:
     GPUType:
       type: string
       enum:
+        - nvidia-t4-16gb
         - nvidia-l4-24gb
         - nvidia-a10g-24gb
+        - nvidia-v100-16gb
         - nvidia-a100-40gb
         - nvidia-a100-80gb
         - nvidia-h100-80gb
+        - nvidia-h200-141gb
+        - nvidia-l40s-48gb
 
     JobStatus:
       type: string

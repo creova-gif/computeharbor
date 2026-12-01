@@ -10,11 +10,15 @@ import (
 type GPUType string
 
 const (
-	GPUL4       GPUType = "nvidia-l4-24gb"
-	GPUA10G     GPUType = "nvidia-a10g-24gb"
-	GPUA100_40G GPUType = "nvidia-a100-40gb"
-	GPUA100_80G GPUType = "nvidia-a100-80gb"
-	GPUH100_80G GPUType = "nvidia-h100-80gb"
+	GPUT4        GPUType = "nvidia-t4-16gb"
+	GPUL4        GPUType = "nvidia-l4-24gb"
+	GPUA10G      GPUType = "nvidia-a10g-24gb"
+	GPUV100_16G  GPUType = "nvidia-v100-16gb"
+	GPUA100_40G  GPUType = "nvidia-a100-40gb"
+	GPUA100_80G  GPUType = "nvidia-a100-80gb"
+	GPUH100_80G  GPUType = "nvidia-h100-80gb"
+	GPUH200_141G GPUType = "nvidia-h200-141gb"
+	GPUL40S_48G  GPUType = "nvidia-l40s-48gb"
 )
 
 var (
@@ -60,6 +64,15 @@ type EstimateResult struct {
 }
 
 var defaultCatalog = map[GPUType]PoolQuote{
+	GPUT4: {
+		GPU:                 GPUT4,
+		Provider:            "gcp",
+		Region:              "us-central1",
+		VRAMGB:              16,
+		OnDemandHourlyUSD:   0.35,
+		SpotHourlyUSD:       0.14,
+		MeanPreemptionRateH: 0.10,
+	},
 	GPUL4: {
 		GPU:                 GPUL4,
 		Provider:            "gcp",
@@ -104,6 +117,33 @@ var defaultCatalog = map[GPUType]PoolQuote{
 		OnDemandHourlyUSD:   8.60,
 		SpotHourlyUSD:       2.58,
 		MeanPreemptionRateH: 0.15,
+	},
+	GPUL40S_48G: {
+		GPU:                 GPUL40S_48G,
+		Provider:            "aws",
+		Region:              "us-east-1",
+		VRAMGB:              48,
+		OnDemandHourlyUSD:   1.86,
+		SpotHourlyUSD:       0.62,
+		MeanPreemptionRateH: 0.10,
+	},
+	GPUV100_16G: {
+		GPU:                 GPUV100_16G,
+		Provider:            "aws",
+		Region:              "us-east-1",
+		VRAMGB:              16,
+		OnDemandHourlyUSD:   3.06,
+		SpotHourlyUSD:       0.60,
+		MeanPreemptionRateH: 0.15,
+	},
+	GPUH200_141G: {
+		GPU:                 GPUH200_141G,
+		Provider:            "aws",
+		Region:              "us-west-2",
+		VRAMGB:              141,
+		OnDemandHourlyUSD:   7.91,
+		SpotHourlyUSD:       3.80,
+		MeanPreemptionRateH: 0.12,
 	},
 }
 

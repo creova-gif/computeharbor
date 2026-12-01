@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Extended GPU Catalog (`pkg/cost/`):** Added `nvidia-t4-16gb`, `nvidia-v100-16gb`, `nvidia-l40s-48gb`, and `nvidia-h200-141gb` to the spot pricing catalog and regional fleet ranking — the SKUs seed-stage GPU shops actually run. Prices sourced from public on-demand/spot listings (AWS g4dn/g6e/p3/p5e, GCP T4/V100/a3-ultragpu), dated 2026-12. `docs/openapi.yaml` GPUType enum updated.
+
 ## [0.2.4] - 2026-12-01
 
 ### Added

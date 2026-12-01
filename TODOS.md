@@ -14,18 +14,6 @@
 **Priority:** P1
 **Depends on:** A discovery-conversation participant volunteering a real workload
 
-### Extend pkg/cost GPU catalog beyond the 5-SKU hardcoded set
-
-**What:** Extend `pkg/cost/calculator.go:62-127` (L4, A10G, A100-40/80, H100 only — `ErrUnknownGPU` otherwise) with the SKUs seed-stage GPU shops actually run: T4, L40/L40S, A10, V100, H200, RTX-class, and AMD equivalents, plus their spot/on-demand pricing.
-
-**Why:** The E1 savings-audit report cannot price the first real bill naming a non-catalog GPU, breaking the 24h report SLA. The interim fallback (map to nearest catalog SKU + disclose) is a workaround, not a fix.
-
-**Context:** Surfaced by the 2026-11-30 eng-review outside voice (calculator.go:62-127, 122-127, 154-178). Until this lands, T2's report spec uses the nearest-SKU fallback and is explicitly catalog-priced, not bill-derived.
-
-**Effort:** M (human) / S (CC+gstack) — pricing research + catalog table
-**Priority:** P2
-**Depends on:** Pricing data per SKU/provider; the T2 report template must stay valid with the fallback until then
-
 ## Completed
 
 ### Publish worker to PyPI + container images to GHCR
@@ -35,3 +23,9 @@
 **Why:** Distribution was source-only — no way for a prospect to `pip install` or `docker pull` without cloning.
 
 **Done:** v0.2.4 released 2026-12-01 — PyPI trusted publisher registered, `computeharbor-worker 0.2.4` live (wheel + sdist), `computeharbor-control-plane`/`computeharbor-worker` images on GHCR, GitHub Release binaries. Skip-if-exists guard handles re-runs.
+
+### Extend pkg/cost GPU catalog beyond the 5-SKU hardcoded set
+
+**What:** Added `nvidia-t4-16gb`, `nvidia-v100-16gb`, `nvidia-l40s-48gb`, `nvidia-h200-141gb` to `defaultCatalog` and `regionalFleetCatalog`; OpenAPI enum updated. A10 covered by existing A10G; RTX/consumer/AMD skipped (no meaningful spot-cloud presence — report template's nearest-SKU disclosure still applies).
+
+**Done:** 2026-12-01 — prices from public AWS/GCP listings (g4dn/g6e/p3/p5e, T4/V100/a3-ultragpu), dated in CHANGELOG. All `go test ./...` green; T4 estimate verified via CLI.

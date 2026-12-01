@@ -135,15 +135,34 @@ func TestRankPoolsForWorkload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RankPoolsForWorkload failed: %v", err)
 	}
-	if len(ranked) != 3 {
-		t.Fatalf("len(ranked) = %d, want 3 pools with >= 40GB VRAM", len(ranked))
+	if len(ranked) != 5 {
+		t.Fatalf("len(ranked) = %d, want 5 pools with >= 40GB VRAM", len(ranked))
 	}
-	if ranked[0].Quote.GPU != GPUA100_40G {
-		t.Errorf("cheapest >=40GB pool = %s, want %s", ranked[0].Quote.GPU, GPUA100_40G)
+	if ranked[0].Quote.GPU != GPUL40S_48G {
+		t.Errorf("cheapest >=40GB pool = %s, want %s", ranked[0].Quote.GPU, GPUL40S_48G)
 	}
 	for i := 1; i < len(ranked); i++ {
 		if ranked[i].NetCustomerCostUSD < ranked[i-1].NetCustomerCostUSD {
 			t.Errorf("pools not sorted by net customer cost at index %d", i)
+		}
+	}
+}
+
+func TestCalculateExtendedCatalogGPUs(t *testing.T) {
+	for _, gpu := range []GPUType{GPUT4, GPUV100_16G, GPUL40S_48G, GPUH200_141G} {
+		res, err := Calculate(EstimateRequest{
+			GPU:                gpu,
+			GPUCount:           2,
+			ActiveTrainingHrs:  8.0,
+			ExpectedPreempts:   2,
+			RecoverySeconds:    12.0,
+			SavingsFeeFraction: 0.12,
+		})
+		if err != nil {
+			t.Fatalf("Calculate(%s) unexpected error: %v", gpu, err)
+		}
+		if res.NetSavingsFraction <= 0 {
+			t.Errorf("%s NetSavingsFraction = %.4f, want positive spot savings", gpu, res.NetSavingsFraction)
 		}
 	}
 }

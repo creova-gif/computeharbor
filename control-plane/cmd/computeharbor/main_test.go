@@ -40,8 +40,8 @@ func TestCLISingleQuoteAndRank(t *testing.T) {
 	if err := json.Unmarshal(buf.Bytes(), &ranked); err != nil {
 		t.Fatalf("invalid ranked json: %v", err)
 	}
-	if len(ranked) != 5 {
-		t.Errorf("len(ranked) = %d, want 5", len(ranked))
+	if len(ranked) != 7 {
+		t.Errorf("len(ranked) = %d, want 7", len(ranked))
 	}
 }
 

@@ -31,17 +31,17 @@ func TestScheduleNormalSelection(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode schedule response: %v", err)
 	}
-	if resp.Selected.Quote.GPU != cost.GPUA100_40G {
-		t.Errorf("selected GPU = %q, want %q", resp.Selected.Quote.GPU, cost.GPUA100_40G)
+	if resp.Selected.Quote.GPU != cost.GPUL40S_48G {
+		t.Errorf("selected GPU = %q, want %q", resp.Selected.Quote.GPU, cost.GPUL40S_48G)
 	}
-	if len(resp.Alternatives) != 2 {
-		t.Fatalf("alternatives len = %d, want 2", len(resp.Alternatives))
+	if len(resp.Alternatives) != 4 {
+		t.Fatalf("alternatives len = %d, want 4", len(resp.Alternatives))
 	}
-	if resp.Alternatives[0].Quote.GPU != cost.GPUA100_80G {
-		t.Errorf("alternatives[0] GPU = %q, want %q", resp.Alternatives[0].Quote.GPU, cost.GPUA100_80G)
+	if resp.Alternatives[0].Quote.GPU != cost.GPUA100_40G {
+		t.Errorf("alternatives[0] GPU = %q, want %q", resp.Alternatives[0].Quote.GPU, cost.GPUA100_40G)
 	}
-	if resp.Alternatives[1].Quote.GPU != cost.GPUH100_80G {
-		t.Errorf("alternatives[1] GPU = %q, want %q", resp.Alternatives[1].Quote.GPU, cost.GPUH100_80G)
+	if resp.Alternatives[1].Quote.GPU != cost.GPUA100_80G {
+		t.Errorf("alternatives[1] GPU = %q, want %q", resp.Alternatives[1].Quote.GPU, cost.GPUA100_80G)
 	}
 }
 
@@ -52,7 +52,7 @@ func TestScheduleExcludeGPUsFailover(t *testing.T) {
 		"gpu_count":    2,
 		"active_hours": 10.0,
 		"fee_fraction": 0.12,
-		"exclude_gpus": []string{string(cost.GPUA100_40G)},
+		"exclude_gpus": []string{string(cost.GPUL40S_48G), string(cost.GPUA100_40G)},
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST /v1/schedule status = %d, want 200: %s", rec.Code, rec.Body.String())
@@ -65,8 +65,8 @@ func TestScheduleExcludeGPUsFailover(t *testing.T) {
 	if resp.Selected.Quote.GPU != cost.GPUA100_80G {
 		t.Errorf("selected GPU = %q, want %q", resp.Selected.Quote.GPU, cost.GPUA100_80G)
 	}
-	if len(resp.Alternatives) != 1 || resp.Alternatives[0].Quote.GPU != cost.GPUH100_80G {
-		t.Errorf("alternatives = %+v, want [nvidia-h100-80gb]", resp.Alternatives)
+	if len(resp.Alternatives) != 2 || resp.Alternatives[0].Quote.GPU != cost.GPUH100_80G || resp.Alternatives[1].Quote.GPU != cost.GPUH200_141G {
+		t.Errorf("alternatives = %+v, want [nvidia-h100-80gb nvidia-h200-141gb]", resp.Alternatives)
 	}
 }
 
@@ -78,9 +78,11 @@ func TestScheduleAllExcludedReturns422(t *testing.T) {
 		"active_hours": 5.0,
 		"fee_fraction": 0.10,
 		"exclude_gpus": []string{
+			string(cost.GPUL40S_48G),
 			string(cost.GPUA100_40G),
 			string(cost.GPUA100_80G),
 			string(cost.GPUH100_80G),
+			string(cost.GPUH200_141G),
 		},
 	})
 	if rec.Code != http.StatusUnprocessableEntity {

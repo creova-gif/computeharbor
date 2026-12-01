@@ -429,8 +429,8 @@ func TestRankCostEndpoint(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &ranked); err != nil {
 		t.Fatalf("decode ranked response: %v", err)
 	}
-	if len(ranked) != 5 {
-		t.Fatalf("len(ranked) = %d, want 5", len(ranked))
+	if len(ranked) != 7 {
+		t.Fatalf("len(ranked) = %d, want 7", len(ranked))
 	}
 	for i := 1; i < len(ranked); i++ {
 		if ranked[i].NetCustomerCostUSD < ranked[i-1].NetCustomerCostUSD {
@@ -446,8 +446,8 @@ func TestRankCostEndpoint(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &ranked); err != nil {
 		t.Fatalf("decode 80GB ranked: %v", err)
 	}
-	if len(ranked) != 2 {
-		t.Errorf("len(ranked 80GB) = %d, want 2", len(ranked))
+	if len(ranked) != 3 {
+		t.Errorf("len(ranked 80GB) = %d, want 3", len(ranked))
 	}
 
 	// Bad query parameter type -> 400

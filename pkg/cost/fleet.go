@@ -38,28 +38,42 @@ type FleetPlacement struct {
 
 var regionalFleetCatalog = []RegionalPool{
 	// GCP us-central1
+	{GPU: GPUT4, Provider: "gcp", Region: "us-central1", VRAMGB: 16, OnDemandHourlyUSD: 0.35, SpotHourlyUSD: 0.14, PreemptionRateH: 0.10, AvailabilityScore: 0.90},
 	{GPU: GPUL4, Provider: "gcp", Region: "us-central1", VRAMGB: 24, OnDemandHourlyUSD: 0.85, SpotHourlyUSD: 0.24, PreemptionRateH: 0.08, AvailabilityScore: 0.91},
 	{GPU: GPUA10G, Provider: "gcp", Region: "us-central1", VRAMGB: 24, OnDemandHourlyUSD: 1.24, SpotHourlyUSD: 0.38, PreemptionRateH: 0.09, AvailabilityScore: 0.86},
+	{GPU: GPUV100_16G, Provider: "gcp", Region: "us-central1", VRAMGB: 16, OnDemandHourlyUSD: 2.48, SpotHourlyUSD: 0.74, PreemptionRateH: 0.14, AvailabilityScore: 0.72},
 	{GPU: GPUA100_40G, Provider: "gcp", Region: "us-central1", VRAMGB: 40, OnDemandHourlyUSD: 3.67, SpotHourlyUSD: 1.10, PreemptionRateH: 0.12, AvailabilityScore: 0.84},
 	{GPU: GPUH100_80G, Provider: "gcp", Region: "us-central1", VRAMGB: 80, OnDemandHourlyUSD: 8.60, SpotHourlyUSD: 2.58, PreemptionRateH: 0.15, AvailabilityScore: 0.78},
+	{GPU: GPUH200_141G, Provider: "gcp", Region: "us-central1", VRAMGB: 141, OnDemandHourlyUSD: 10.44, SpotHourlyUSD: 6.26, PreemptionRateH: 0.11, AvailabilityScore: 0.70},
 
 	// GCP europe-west4
+	{GPU: GPUT4, Provider: "gcp", Region: "europe-west4", VRAMGB: 16, OnDemandHourlyUSD: 0.37, SpotHourlyUSD: 0.15, PreemptionRateH: 0.09, AvailabilityScore: 0.88},
 	{GPU: GPUL4, Provider: "gcp", Region: "europe-west4", VRAMGB: 24, OnDemandHourlyUSD: 0.90, SpotHourlyUSD: 0.26, PreemptionRateH: 0.07, AvailabilityScore: 0.89},
 	{GPU: GPUA10G, Provider: "gcp", Region: "europe-west4", VRAMGB: 24, OnDemandHourlyUSD: 1.29, SpotHourlyUSD: 0.40, PreemptionRateH: 0.08, AvailabilityScore: 0.85},
+	{GPU: GPUV100_16G, Provider: "gcp", Region: "europe-west4", VRAMGB: 16, OnDemandHourlyUSD: 2.60, SpotHourlyUSD: 0.78, PreemptionRateH: 0.13, AvailabilityScore: 0.70},
 	{GPU: GPUA100_40G, Provider: "gcp", Region: "europe-west4", VRAMGB: 40, OnDemandHourlyUSD: 3.85, SpotHourlyUSD: 1.18, PreemptionRateH: 0.11, AvailabilityScore: 0.82},
 	{GPU: GPUH100_80G, Provider: "gcp", Region: "europe-west4", VRAMGB: 80, OnDemandHourlyUSD: 8.95, SpotHourlyUSD: 2.75, PreemptionRateH: 0.14, AvailabilityScore: 0.74},
+	{GPU: GPUH200_141G, Provider: "gcp", Region: "europe-west4", VRAMGB: 141, OnDemandHourlyUSD: 10.90, SpotHourlyUSD: 6.50, PreemptionRateH: 0.12, AvailabilityScore: 0.66},
 
 	// AWS us-east-1
+	{GPU: GPUT4, Provider: "aws", Region: "us-east-1", VRAMGB: 16, OnDemandHourlyUSD: 0.53, SpotHourlyUSD: 0.20, PreemptionRateH: 0.11, AvailabilityScore: 0.85},
 	{GPU: GPUL4, Provider: "aws", Region: "us-east-1", VRAMGB: 24, OnDemandHourlyUSD: 0.88, SpotHourlyUSD: 0.27, PreemptionRateH: 0.09, AvailabilityScore: 0.88},
 	{GPU: GPUA10G, Provider: "aws", Region: "us-east-1", VRAMGB: 24, OnDemandHourlyUSD: 1.21, SpotHourlyUSD: 0.36, PreemptionRateH: 0.09, AvailabilityScore: 0.90},
+	{GPU: GPUV100_16G, Provider: "aws", Region: "us-east-1", VRAMGB: 16, OnDemandHourlyUSD: 3.06, SpotHourlyUSD: 0.60, PreemptionRateH: 0.15, AvailabilityScore: 0.68},
+	{GPU: GPUL40S_48G, Provider: "aws", Region: "us-east-1", VRAMGB: 48, OnDemandHourlyUSD: 1.86, SpotHourlyUSD: 0.62, PreemptionRateH: 0.10, AvailabilityScore: 0.80},
 	{GPU: GPUA100_80G, Provider: "aws", Region: "us-east-1", VRAMGB: 80, OnDemandHourlyUSD: 4.90, SpotHourlyUSD: 1.48, PreemptionRateH: 0.13, AvailabilityScore: 0.81},
 	{GPU: GPUH100_80G, Provider: "aws", Region: "us-east-1", VRAMGB: 80, OnDemandHourlyUSD: 8.80, SpotHourlyUSD: 2.68, PreemptionRateH: 0.16, AvailabilityScore: 0.75},
+	{GPU: GPUH200_141G, Provider: "aws", Region: "us-east-1", VRAMGB: 141, OnDemandHourlyUSD: 7.91, SpotHourlyUSD: 3.90, PreemptionRateH: 0.13, AvailabilityScore: 0.62},
 
 	// AWS us-west-2
+	{GPU: GPUT4, Provider: "aws", Region: "us-west-2", VRAMGB: 16, OnDemandHourlyUSD: 0.53, SpotHourlyUSD: 0.19, PreemptionRateH: 0.10, AvailabilityScore: 0.87},
 	{GPU: GPUL4, Provider: "aws", Region: "us-west-2", VRAMGB: 24, OnDemandHourlyUSD: 0.88, SpotHourlyUSD: 0.25, PreemptionRateH: 0.08, AvailabilityScore: 0.92},
 	{GPU: GPUA10G, Provider: "aws", Region: "us-west-2", VRAMGB: 24, OnDemandHourlyUSD: 1.21, SpotHourlyUSD: 0.35, PreemptionRateH: 0.08, AvailabilityScore: 0.88},
+	{GPU: GPUV100_16G, Provider: "aws", Region: "us-west-2", VRAMGB: 16, OnDemandHourlyUSD: 3.06, SpotHourlyUSD: 0.55, PreemptionRateH: 0.14, AvailabilityScore: 0.70},
+	{GPU: GPUL40S_48G, Provider: "aws", Region: "us-west-2", VRAMGB: 48, OnDemandHourlyUSD: 1.86, SpotHourlyUSD: 0.58, PreemptionRateH: 0.09, AvailabilityScore: 0.78},
 	{GPU: GPUA100_80G, Provider: "aws", Region: "us-west-2", VRAMGB: 80, OnDemandHourlyUSD: 4.90, SpotHourlyUSD: 1.42, PreemptionRateH: 0.14, AvailabilityScore: 0.83},
 	{GPU: GPUH100_80G, Provider: "aws", Region: "us-west-2", VRAMGB: 80, OnDemandHourlyUSD: 8.80, SpotHourlyUSD: 2.62, PreemptionRateH: 0.15, AvailabilityScore: 0.79},
+	{GPU: GPUH200_141G, Provider: "aws", Region: "us-west-2", VRAMGB: 141, OnDemandHourlyUSD: 7.91, SpotHourlyUSD: 3.80, PreemptionRateH: 0.12, AvailabilityScore: 0.64},
 
 	// OCI us-phoenix-1
 	{GPU: GPUL4, Provider: "oci", Region: "us-phoenix-1", VRAMGB: 24, OnDemandHourlyUSD: 0.82, SpotHourlyUSD: 0.21, PreemptionRateH: 0.06, AvailabilityScore: 0.94},

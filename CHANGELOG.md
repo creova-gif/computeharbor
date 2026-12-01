@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-01
+
 ### Added
 - **Live SIGTERM Demo (`Makefile`, `tests/chaos/`):** `make demo` runs the 15-preemption chaos benchmark with live per-trial progress output, JSON report, and human summary for sales/customer calls.
 - **Discovery Wave Assets (`docs/discovery/`):** Anonymized prospect list, conversation log, scoring rubric, savings-report template, and outreach script for the 2026-12 discovery wave.

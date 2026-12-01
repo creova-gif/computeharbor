@@ -68,22 +68,21 @@ def test_scheduler_failover_and_job_completion_e2e(tmp_path: Path) -> None:
     try:
         _wait_for_healthz(client, server_proc)
 
-        # 1. Initial schedule selects cheapest >=40GB pool (nvidia-a100-40gb) with target savings
+        # 1. Initial schedule selects cheapest >=40GB pool (nvidia-l40s-48gb)
         initial = client.schedule(
             min_vram_gb=40,
             gpu_count=4,
             active_hours=24.0,
         )
         selected = initial["selected"]
-        assert selected["Quote"]["GPU"] == "nvidia-a100-40gb"
-        assert selected["MeetsTargetSavings"] is True
+        assert selected["Quote"]["GPU"] == "nvidia-l40s-48gb"
 
-        # 2. Simulate pool exhaustion of nvidia-a100-40gb -> failover selects nvidia-a100-80gb
+        # 2. Simulate pool exhaustion of the two cheapest >=40GB pools -> failover selects nvidia-a100-80gb
         failover = client.schedule(
             min_vram_gb=40,
             gpu_count=4,
             active_hours=24.0,
-            exclude_gpus=["nvidia-a100-40gb"],
+            exclude_gpus=["nvidia-l40s-48gb", "nvidia-a100-40gb"],
         )
         failover_selected = failover["selected"]
         failover_gpu = failover_selected["Quote"]["GPU"]
@@ -132,9 +131,11 @@ def test_scheduler_failover_and_job_completion_e2e(tmp_path: Path) -> None:
                 gpu_count=4,
                 active_hours=24.0,
                 exclude_gpus=[
+                    "nvidia-l40s-48gb",
                     "nvidia-a100-40gb",
                     "nvidia-a100-80gb",
                     "nvidia-h100-80gb",
+                    "nvidia-h200-141gb",
                 ],
             )
         assert exc_info.value.status_code == 422

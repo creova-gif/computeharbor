@@ -31,7 +31,7 @@ def run_quickstart(
     print(f"Control plane health: {health}")
 
     placement = client.schedule(min_vram_gb=24, gpu_count=1, active_hours=4.0)
-    selected_gpu = str(placement["selected"]["Quote"]["GPU"])
+    selected_gpu = str(placement["selected"]["quote"]["gpu"])
     print(f"Scheduled GPU pool: {selected_gpu}")
 
     lora_config = LoRAConfig(

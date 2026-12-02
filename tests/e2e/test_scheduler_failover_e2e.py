@@ -75,7 +75,7 @@ def test_scheduler_failover_and_job_completion_e2e(tmp_path: Path) -> None:
             active_hours=24.0,
         )
         selected = initial["selected"]
-        assert selected["Quote"]["GPU"] == "nvidia-l40s-48gb"
+        assert selected["quote"]["gpu"] == "nvidia-l40s-48gb"
 
         # 2. Exhaust the two cheapest >=40GB pools -> failover selects nvidia-a100-80gb
         failover = client.schedule(
@@ -85,7 +85,7 @@ def test_scheduler_failover_and_job_completion_e2e(tmp_path: Path) -> None:
             exclude_gpus=["nvidia-l40s-48gb", "nvidia-a100-40gb"],
         )
         failover_selected = failover["selected"]
-        failover_gpu = failover_selected["Quote"]["GPU"]
+        failover_gpu = failover_selected["quote"]["gpu"]
         assert failover_gpu == "nvidia-a100-80gb"
 
         # Submit and complete a job on the failover-selected pool

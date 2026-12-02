@@ -147,19 +147,19 @@
 
   <section class="estimate" aria-label="Single-job estimate example">
     <div class="est-row"><span class="k">Example estimate — nvidia-a100-40gb ×4 · 24h active · 6 expected preemptions · 15% fee</span><span class="v">pkg/cost.Calculate — real output</span></div>
-    <div class="est-row"><span class="k">On-demand cost (OnDemandCostUSD)</span><span class="v">$352.32</span></div>
-    <div class="est-row"><span class="k">Raw spot cost (RawSpotCostUSD)</span><span class="v">$105.61</span></div>
-    <div class="est-row"><span class="k">Gross savings (GrossSavingsUSD)</span><span class="v">$246.71 · 70.0% of on-demand</span></div>
-    <div class="est-row"><span class="k">Platform fee 15% (PlatformFeeUSD)</span><span class="v">$37.01</span></div>
-    <div class="est-row"><span class="k">Net cost to you (NetCustomerCostUSD)</span><span class="v">$142.62</span></div>
-    <div class="est-row"><span class="k">Net savings fraction (NetSavingsFraction)</span><span class="v">59.5% — below the 60% MeetsTargetSavings gate</span></div>
+    <div class="est-row"><span class="k">On-demand cost (on_demand_cost_usd)</span><span class="v">$352.32</span></div>
+    <div class="est-row"><span class="k">Raw spot cost (raw_spot_cost_usd)</span><span class="v">$105.61</span></div>
+    <div class="est-row"><span class="k">Gross savings (gross_savings_usd)</span><span class="v">$246.71 · 70.0% of on-demand</span></div>
+    <div class="est-row"><span class="k">Platform fee 15% (platform_fee_usd)</span><span class="v">$37.01</span></div>
+    <div class="est-row"><span class="k">Net cost to you (net_customer_cost_usd)</span><span class="v">$142.62</span></div>
+    <div class="est-row"><span class="k">Net savings fraction (net_savings_fraction)</span><span class="v">59.5% — below the 60% meets_target_savings gate</span></div>
     <div class="est-row total"><span class="k">Net savings vs on-demand</span><span class="v">$209.70</span></div>
   </section>
   <p style="font-size:12px; color:var(--ink-muted); margin-bottom:24px;">
     Field names are verbatim from <code>EstimateResult</code> in <code>pkg/cost/calculator.go</code> and the
     <code>BillingSummary</code> schema in <code>docs/openapi.yaml</code>. Per
-    <code>docs/discovery/report-template.md</code>, quote <code>NetSavingsFraction</code> and
-    <code>GrossSavingsFraction</code> separately and disclose both; estimates are catalog-priced, not invoices.
+    <code>docs/discovery/report-template.md</code>, quote <code>net_savings_fraction</code> and
+    <code>gross_savings_fraction</code> separately and disclose both; estimates are catalog-priced, not invoices.
   </p>
 
   <footer class="rpt-foot">

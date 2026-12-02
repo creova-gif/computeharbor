@@ -797,77 +797,77 @@ components:
     PoolQuote:
       type: object
       required:
-        - GPU
-        - Provider
-        - Region
-        - VRAMGB
-        - OnDemandHourlyUSD
-        - SpotHourlyUSD
-        - MeanPreemptionRateH
+        - gpu
+        - provider
+        - region
+        - vram_gb
+        - on_demand_hourly_usd
+        - spot_hourly_usd
+        - mean_preemption_rate_h
       properties:
-        GPU:
+        gpu:
           $ref: "#/components/schemas/GPUType"
-        Provider:
+        provider:
           type: string
-        Region:
+        region:
           type: string
-        VRAMGB:
+        vram_gb:
           type: integer
-        OnDemandHourlyUSD:
+        on_demand_hourly_usd:
           type: number
           format: double
-        SpotHourlyUSD:
+        spot_hourly_usd:
           type: number
           format: double
-        MeanPreemptionRateH:
+        mean_preemption_rate_h:
           type: number
           format: double
 
     EstimateResult:
       type: object
       required:
-        - Quote
-        - TotalWallHours
-        - RecoveryOverheadHrs
-        - OnDemandCostUSD
-        - RawSpotCostUSD
-        - GrossSavingsUSD
-        - PlatformFeeUSD
-        - NetCustomerCostUSD
-        - GrossSavingsFraction
-        - NetSavingsFraction
-        - MeetsTargetSavings
+        - quote
+        - total_wall_hours
+        - recovery_overhead_hrs
+        - on_demand_cost_usd
+        - raw_spot_cost_usd
+        - gross_savings_usd
+        - platform_fee_usd
+        - net_customer_cost_usd
+        - gross_savings_fraction
+        - net_savings_fraction
+        - meets_target_savings
       properties:
-        Quote:
+        quote:
           $ref: "#/components/schemas/PoolQuote"
-        TotalWallHours:
+        total_wall_hours:
           type: number
           format: double
-        RecoveryOverheadHrs:
+        recovery_overhead_hrs:
           type: number
           format: double
-        OnDemandCostUSD:
+        on_demand_cost_usd:
           type: number
           format: double
-        RawSpotCostUSD:
+        raw_spot_cost_usd:
           type: number
           format: double
-        GrossSavingsUSD:
+        gross_savings_usd:
           type: number
           format: double
-        PlatformFeeUSD:
+        platform_fee_usd:
           type: number
           format: double
-        NetCustomerCostUSD:
+        net_customer_cost_usd:
           type: number
           format: double
-        GrossSavingsFraction:
+        gross_savings_fraction:
           type: number
           format: double
-        NetSavingsFraction:
+        net_savings_fraction:
           type: number
           format: double
-        MeetsTargetSavings:
+        meets_target_savings:
           type: boolean
 
     ScheduleRequest:

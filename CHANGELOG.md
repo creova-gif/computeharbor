@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **OpenAPI BillingSummary Schema (`docs/openapi.yaml`):** Corrected field names to match the Go `BillingSummary` struct (`estimated_on_demand_usd`, `net_savings_fraction`, etc.).
+- **Snake-Case Cost API (`pkg/cost`, `docs/openapi.yaml`):** `PoolQuote` and `EstimateResult` now serialize with `snake_case` JSON tags, so `/v1/cost/rank`, `/v1/schedule`, and the CLI estimate emit consistent keys (`quote.gpu`, `net_customer_cost_usd`, …) matching the rest of the API. **Breaking change** for clients reading PascalCase keys — update `examples/quickstart.py` and e2e assertions accordingly.
 
 ## [0.2.4] - 2026-12-01
 

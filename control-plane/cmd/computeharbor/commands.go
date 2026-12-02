@@ -23,6 +23,7 @@ func runStatus(args []string, out io.Writer) error {
 	orgID := fs.String("org", "", "Organization ID for X-Org-ID header (required)")
 	jobID := fs.String("job", "", "Optional job ID to inspect a single job")
 	apiKey := fs.String("api-key", os.Getenv("COMPUTEHARBOR_API_KEY"), "Optional Bearer API key for HTTP authentication")
+	format := fs.String("format", "json", "Output format: json or table")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -37,7 +38,7 @@ func runStatus(args []string, out io.Writer) error {
 		endpoint += "/" + url.PathEscape(job)
 	}
 
-	return doJSONGet(&http.Client{Timeout: 10 * time.Second}, endpoint, org, strings.TrimSpace(*apiKey), out)
+	return doGet(&http.Client{Timeout: 10 * time.Second}, endpoint, org, strings.TrimSpace(*apiKey), *format, renderJobsTable, out)
 }
 
 func runSavings(args []string, out io.Writer) error {
@@ -47,6 +48,7 @@ func runSavings(args []string, out io.Writer) error {
 	provider := fs.String("provider", "", "Optional cloud provider filter")
 	minAvail := fs.Float64("min-availability", 0.0, "Minimum fleet availability score")
 	apiKey := fs.String("api-key", os.Getenv("COMPUTEHARBOR_API_KEY"), "Optional Bearer API key for HTTP authentication")
+	format := fs.String("format", "json", "Output format: json or table")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -59,7 +61,7 @@ func runSavings(args []string, out io.Writer) error {
 	}
 
 	endpoint := strings.TrimRight(*baseURL, "/") + "/v1/fleet/rank?" + q.Encode()
-	return doJSONGet(&http.Client{Timeout: 10 * time.Second}, endpoint, "", strings.TrimSpace(*apiKey), out)
+	return doGet(&http.Client{Timeout: 10 * time.Second}, endpoint, "", strings.TrimSpace(*apiKey), *format, renderFleetTable, out)
 }
 
 func runBilling(args []string, out io.Writer) error {
@@ -68,6 +70,7 @@ func runBilling(args []string, out io.Writer) error {
 	orgID := fs.String("org", "", "Organization ID for X-Org-ID header (required)")
 	fee := fs.Float64("fee", 0.12, "Platform savings fee fraction")
 	apiKey := fs.String("api-key", os.Getenv("COMPUTEHARBOR_API_KEY"), "Optional Bearer API key for HTTP authentication")
+	format := fs.String("format", "json", "Output format: json or table")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -81,16 +84,31 @@ func runBilling(args []string, out io.Writer) error {
 	q.Set("fee", strconv.FormatFloat(*fee, 'f', -1, 64))
 
 	endpoint := strings.TrimRight(*baseURL, "/") + "/v1/billing/summary?" + q.Encode()
-	return doJSONGet(&http.Client{Timeout: 10 * time.Second}, endpoint, org, strings.TrimSpace(*apiKey), out)
+	return doGet(&http.Client{Timeout: 10 * time.Second}, endpoint, org, strings.TrimSpace(*apiKey), *format, renderBillingTable, out)
 }
 
-func doJSONGet(client *http.Client, endpoint, orgID, apiKey string, out io.Writer) error {
+func doGet(client *http.Client, endpoint, orgID, apiKey, format string, renderTable func([]byte, io.Writer) error, out io.Writer) error {
+	body, err := doRequest(client, endpoint, orgID, apiKey)
+	if err != nil {
+		return err
+	}
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "", "json":
+		return writeIndentedJSON(body, out)
+	case "table":
+		return renderTable(body, out)
+	default:
+		return fmt.Errorf("invalid -format %q: want json or table", format)
+	}
+}
+
+func doRequest(client *http.Client, endpoint, orgID, apiKey string) ([]byte, error) {
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
 	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if orgID != "" {
 		req.Header.Set("X-Org-ID", orgID)
@@ -101,23 +119,26 @@ func doJSONGet(client *http.Client, endpoint, orgID, apiKey string, out io.Write
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("request failed (%s): %s", resp.Status, strings.TrimSpace(string(body)))
+		return nil, fmt.Errorf("request failed (%s): %s", resp.Status, strings.TrimSpace(string(body)))
 	}
+	return body, nil
+}
 
+func writeIndentedJSON(body []byte, out io.Writer) error {
 	var formatted bytes.Buffer
 	if err := json.Indent(&formatted, body, "", "  "); err != nil {
 		return fmt.Errorf("invalid JSON response: %w", err)
 	}
 	formatted.WriteByte('\n')
-	_, err = out.Write(formatted.Bytes())
+	_, err := out.Write(formatted.Bytes())
 	return err
 }

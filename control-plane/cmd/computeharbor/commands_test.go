@@ -124,6 +124,68 @@ func TestRunBilling(t *testing.T) {
 	})
 }
 
+func TestTableFormatOutput(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	if _, err := coord.SubmitJob("job-table-1", "org-table", cost.GPUL4, 100, 2); err != nil {
+		t.Fatalf("submit job: %v", err)
+	}
+
+	ts := httptest.NewServer(server.New(coord))
+	defer ts.Close()
+
+	t.Run("status table", func(t *testing.T) {
+		var buf bytes.Buffer
+		if err := run([]string{"status", "-url", ts.URL, "-org", "org-table", "-format", "table"}, &buf); err != nil {
+			t.Fatalf("status -format table failed: %v", err)
+		}
+		out := buf.String()
+		if !strings.Contains(out, "job-table-1") || !strings.Contains(out, "JOB") {
+			t.Fatalf("expected job row in table output:\n%s", out)
+		}
+	})
+
+	t.Run("savings table", func(t *testing.T) {
+		var buf bytes.Buffer
+		if err := run([]string{"savings", "-url", ts.URL, "-format", "table"}, &buf); err != nil {
+			t.Fatalf("savings -format table failed: %v", err)
+		}
+		if !strings.Contains(buf.String(), "NET SAVINGS") {
+			t.Fatalf("expected fleet table header:\n%s", buf.String())
+		}
+	})
+
+	t.Run("billing table", func(t *testing.T) {
+		var buf bytes.Buffer
+		if err := run([]string{"billing", "-url", ts.URL, "-org", "org-table", "-format", "table"}, &buf); err != nil {
+			t.Fatalf("billing -format table failed: %v", err)
+		}
+		if !strings.Contains(buf.String(), "net_savings_usd") {
+			t.Fatalf("expected billing metric rows:\n%s", buf.String())
+		}
+	})
+
+	t.Run("invalid format rejected", func(t *testing.T) {
+		var buf bytes.Buffer
+		err := run([]string{"savings", "-url", ts.URL, "-format", "yaml"}, &buf)
+		if err == nil || !strings.Contains(err.Error(), "-format") {
+			t.Fatalf("expected invalid -format error, got: %v", err)
+		}
+	})
+}
+
+func TestEstimateTableFormat(t *testing.T) {
+	var buf bytes.Buffer
+	if err := run([]string{"-gpu", "nvidia-a100-80gb", "-count", "4", "-hours", "24", "-format", "table"}, &buf); err != nil {
+		t.Fatalf("estimate -format table failed: %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{"net_customer_cost_usd", "net_savings_fraction", "on_demand_cost_usd"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected %q in table output:\n%s", want, out)
+		}
+	}
+}
+
 func TestCLIAuthBearerToken(t *testing.T) {
 	coord := orchestrator.NewCoordinator()
 	if _, err := coord.SubmitJob("job-auth-1", "org-auth", cost.GPUL4, 100, 2); err != nil {

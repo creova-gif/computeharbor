@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Extended GPU Catalog (`pkg/cost/`):** Added `nvidia-t4-16gb`, `nvidia-v100-16gb`, `nvidia-l40s-48gb`, and `nvidia-h200-141gb` to the spot pricing catalog and regional fleet ranking — the SKUs seed-stage GPU shops actually run. Prices sourced from public on-demand/spot listings (AWS g4dn/g6e/p3/p5e, GCP T4/V100/a3-ultragpu), dated 2026-12. `docs/openapi.yaml` GPUType enum updated.
+- **Paper Product Interfaces (`site/`, `pkg/server/ui.go`):** Implemented all 13 artboards from the brand design file — rewritten marketing homepage, docs site (`site/docs/`), product surface pages (`site/product/`), and a three-tab `/ui` console (Fleet & Placement, Observability & Ops, Governance & Keys) wired to existing endpoints.
+- **CLI Table Output (`control-plane/cmd/computeharbor`):** `-format table` flag on the cost estimate, `-rank-vram`, `status`, `savings`, and `billing` commands renders aligned terminal tables; `json` remains the default for scripting.
+
+### Fixed
+- **OpenAPI BillingSummary Schema (`docs/openapi.yaml`):** Corrected field names to match the Go `BillingSummary` struct (`estimated_on_demand_usd`, `net_savings_fraction`, etc.).
 
 ## [0.2.4] - 2026-12-01
 

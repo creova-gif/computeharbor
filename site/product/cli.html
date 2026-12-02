@@ -40,26 +40,26 @@
 <div class="page-intro">
   <div class="kicker">Section 09 · Developer Experience</div>
   <h1>CLI &amp; terminal branding</h1>
-  <p>Real binaries: <code class="mono">computeharbor</code> (Go control plane: serve · status · savings · billing), <code class="mono">computeharbor-worker</code>, <code class="mono">computeharbor-supervisor</code>, <code class="mono">computeharbor-batch</code> (Python console scripts). Today <code class="mono">status</code>, <code class="mono">savings</code> and <code class="mono">billing</code> emit indented JSON only — the styled tables below are the <strong>proposed</strong> human-output direction from the brand system.</p>
+  <p>Real binaries: <code class="mono">computeharbor</code> (Go control plane: serve · status · savings · billing), <code class="mono">computeharbor-worker</code>, <code class="mono">computeharbor-supervisor</code>, <code class="mono">computeharbor-batch</code> (Python console scripts). Pass <code class="mono">-format table</code> to any command for aligned terminal output; default remains indented JSON for scripting.</p>
 </div>
 
 <div class="terms">
   <div class="term">
     <div class="term-bar">
       <span class="dot r"></span><span class="dot o"></span><span class="dot g"></span>
-      <span class="title">zsh — computeharbor · proposed human output</span>
+      <span class="title">zsh — computeharbor · -format table</span>
     </div>
     <div class="term-body"><span class="t-prompt">$</span> computeharbor serve -addr :8080
 <span class="t-dim">control-plane listening on :8080   state sqlite ./harbor.db</span>
 <span class="t-dim">healthz /healthz · readyz /readyz · metrics /metrics · console /ui</span>
-<span class="t-prompt">$</span> computeharbor status -org org-demo        <span class="t-dim"># proposed table view ↓</span>
-<span class="t-dim">JOB ID          STATE           WORKER    STEP        ATTEMPT</span>
-<span class="t-dim">job_01J8        </span><span class="t-green">RUNNING</span><span class="t-dim">         wk-104    2210/4000   2</span>
-<span class="t-dim">job_01J7        </span><span class="t-slate">MIGRATING</span><span class="t-dim">       wk-097    1480/4000   3</span>
-<span class="t-dim">job_01J6        </span><span class="t-ochre">CHECKPOINTING</span><span class="t-dim">   wk-102    4000/4000   1</span>
-<span class="t-dim">job_01J5        </span><span class="t-dim">QUEUED</span><span class="t-dim">          —         0/4000      0</span>
+<span class="t-prompt">$</span> computeharbor status -org org-demo -format table
+<span class="t-dim">JOB          ORG       GPU           STATUS       STEP     PREEMPTS  RECOVERY  UPDATED</span>
+<span class="t-dim">job_01J8    org-demo  nvidia-a100-80gb  RUNNING      2210/4000  2/5       25ms     2026-12-01 14:02</span>
+<span class="t-dim">job_01J7    org-demo  nvidia-a100-80gb  MIGRATING    1480/4000  3/5       31ms     2026-12-01 14:02</span>
+<span class="t-dim">job_01J6    org-demo  nvidia-h100-80gb  CHECKPOINT…  4000/4000  1/5       22ms     2026-12-01 13:58</span>
+<span class="t-dim">job_01J5    org-demo  nvidia-l40s-48gb  QUEUED       0/4000     0/5       -        2026-12-01 13:41</span>
 <span class="t-prompt">$</span> computeharbor -gpu nvidia-a100-40gb -count 4 -hours 24 -preemptions 6 -recovery-sec 2 -fee 0.15
-<span class="t-dim"># → EstimateResult JSON (pkg/cost.Calculate)</span>
+<span class="t-dim"># → EstimateResult JSON (pkg/cost.Calculate); -format table aligns columns</span>
 <span class="t-dim">on-demand  $352.32   spot $105.61   fee $37.01</span>
 <span class="t-dim">net savings $209.70  (59.5% net / 70.0% gross)</span></div>
   </div>

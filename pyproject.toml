@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "computeharbor-worker"
-version = "0.2.4"
+version = "0.2.5"
 description = "ComputeHarbor Spot-GPU & Edge LLM LoRA Checkpoint Worker"
 readme = "README.md"
 requires-python = ">=3.12"

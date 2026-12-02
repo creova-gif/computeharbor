@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workloads — ComputeHarbor</title>
+<meta name="description" content="ComputeHarbor workload overview: active jobs, GPUs leased, preemptions ridden, pool utilization and events.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="product.css">
+</head>
+<body>
+
+<header class="p-topbar">
+  <a class="p-brand" href="index.html" aria-label="ComputeHarbor product">
+    <span class="mark"><span class="hull"><i></i></span><span class="wake"><b></b><b></b></span></span>
+    <span class="name">ComputeHarbor</span>
+    <span class="crumb">/ WORKLOADS</span>
+  </a>
+  <div class="right">
+    <span class="p-org">ORG: org-demo</span>
+    <span class="p-mock-badge">ILLUSTRATIVE DATA</span>
+    <a class="p-btn solid" href="job-config.html">+ SUBMIT JOB</a>
+  </div>
+</header>
+
+<div class="p-shell">
+  <nav class="p-sidebar" aria-label="Product">
+    <div class="nav-label">CONSOLE</div>
+    <a class="active" href="dashboard.html">Workloads</a>
+    <a href="fleet-monitor.html">Fleet monitor</a>
+    <a href="report-template.html">Reports</a>
+    <div class="nav-label">SUBMIT</div>
+    <a href="job-config.html">Fine-tuning job</a>
+    <a href="batch-inference.html">Batch inference</a>
+    <div class="nav-label">OPERATIONS</div>
+    <a href="recovery.html">Recovery</a>
+    <a href="cli.html">CLI</a>
+    <div class="nav-foot">CONTROL PLANE :8080<br>/healthz /readyz /metrics /ui<br>OPENAPI: docs/openapi.yaml</div>
+  </nav>
+
+  <main class="p-main">
+    <div class="p-pagehead">
+      <h1>Workloads</h1>
+      <div class="meta">
+        <span class="p-mock-badge ok">FIELDS MATCH /v1/jobs</span>
+      </div>
+    </div>
+
+    <div class="p-content">
+      <div class="kpis">
+        <div class="kpi"><div class="lbl">Active jobs</div><div class="num">6</div></div>
+        <div class="kpi"><div class="lbl">GPUs leased</div><div class="num">14</div></div>
+        <div class="kpi"><div class="lbl">Preemptions ridden</div><div class="num patina">23</div></div>
+        <div class="kpi"><div class="lbl">Est. savings 30d</div><div class="num copper">$4,182</div></div>
+      </div>
+
+      <div style="display:flex; gap:24px; flex-wrap:wrap;">
+        <div class="panel" style="flex:1.6; min-width:320px;">
+          <div class="panel-head"><span class="t">Job leases</span><span class="meta">GET /v1/jobs?org_id=org-demo</span></div>
+          <table class="ptable">
+            <thead><tr><th>Job</th><th>Status</th><th>Lease</th><th style="text-align:right">Progress</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="id">job-001</span><br><span class="sub">nvidia-a100-40gb · 1× gpu</span></td>
+                <td><span class="chip running">RUNNING</span></td>
+                <td><span class="sub">wk-104 · step 24/30</span></td>
+                <td class="num">80%</td>
+              </tr>
+              <tr>
+                <td><span class="id">job-002</span><br><span class="sub">nvidia-l4-24gb · 2× gpu</span></td>
+                <td><span class="chip checkpointing">CHECKPOINTING</span></td>
+                <td><span class="sub">wk-097 · fsync…</span></td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td><span class="id">job-003</span><br><span class="sub">nvidia-a10g-24gb · 1× gpu</span></td>
+                <td><span class="chip migrating">MIGRATING</span></td>
+                <td><span class="sub">wk-102 → wk-118 · attempt 2</span></td>
+                <td class="num">41/60</td>
+              </tr>
+              <tr>
+                <td><span class="id">job-004</span><br><span class="sub">nvidia-h100-80gb · 4× gpu</span></td>
+                <td><span class="chip running">RUNNING</span></td>
+                <td><span class="sub">wk-121 · step 8/60</span></td>
+                <td class="num">13%</td>
+              </tr>
+              <tr>
+                <td><span class="id">job-005</span><br><span class="sub">nvidia-l4-24gb · 1× gpu</span></td>
+                <td><span class="chip queued">QUEUED</span></td>
+                <td><span class="sub">awaiting pool</span></td>
+                <td class="num">0%</td>
+              </tr>
+              <tr>
+                <td><span class="id">job-006</span><br><span class="sub">nvidia-a100-80gb · 2× gpu</span></td>
+                <td><span class="chip failed">FAILED</span></td>
+                <td><span class="sub">cancelled by org-admin</span></td>
+                <td class="num">—</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="padding:12px 20px; border-top:1px solid var(--ch-fog-dark);">
+            <p class="footnote">Statuses mirror <code>pkg/orchestrator.JobStatus</code>: QUEUED · RUNNING · CHECKPOINTING · MIGRATING · COMPLETED · FAILED · CANCELLED. GPU types are the real <code>cost.GPUType</code> catalog IDs.</p>
+          </div>
+        </div>
+
+        <div style="flex:1; min-width:280px; display:flex; flex-direction:column; gap:24px;">
+          <div class="panel">
+            <div class="panel-head"><span class="t">Pool utilization</span><span class="meta">nvidia-a100-40gb</span></div>
+            <div class="panel-body" style="padding:20px;">
+              <div class="gpu-grid" aria-label="GPU occupancy grid">
+                <span class="gpu-cell occ"></span><span class="gpu-cell occ"></span><span class="gpu-cell occ"></span>
+                <span class="gpu-cell free"></span><span class="gpu-cell occ"></span><span class="gpu-cell idle"></span>
+                <span class="gpu-cell occ"></span><span class="gpu-cell occ-warm"></span><span class="gpu-cell occ"></span>
+                <span class="gpu-cell free"></span><span class="gpu-cell occ"></span><span class="gpu-cell occ"></span>
+              </div>
+              <p class="footnote" style="margin-top:14px;">gcp · us-central1 · 9/12 OCCUPIED · 1 WARM · 2 FREE</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><span class="t">Events</span><span class="meta">coordinator log</span></div>
+            <div class="panel-body" style="padding:16px 20px;">
+              <div class="events">
+                <div><span class="ev-rust">SIGTERM</span> job-003 · checkpoint 0.74ms</div>
+                <div><span class="ev-slate">MIGRATE</span> job-003 → a10g aws us-east-1</div>
+                <div><span class="ev-patina">RUNNING</span> job-003 resumed @ step 41</div>
+                <div><span class="ev-ochre">HEARTBEAT</span> lease job-002 ttl 30s</div>
+                <div><span class="ev-hi">ASSIGN</span> job-005 → wk-131 queued</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<footer class="p-footer">
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="index.html">Product surfaces</a> · <a href="../index.html">Home</a> · <a href="https://github.com/creova-gif/computeharbor">GitHub</a></span>
+</footer>
+
+</body>
+</html>

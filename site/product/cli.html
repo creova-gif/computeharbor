@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI &amp; terminal branding — ComputeHarbor</title>
+<meta name="description" content="ComputeHarbor CLI and terminal output conventions: human tables for operators, pure JSON for machines.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="product.css">
+<style>
+  .page-intro { padding: 48px 56px 0; max-width: 900px; }
+  .page-intro .kicker { font-family: var(--ch-font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--ch-text-faint); text-transform: uppercase; }
+  .page-intro h1 { font-family: var(--ch-font-display); font-size: 30px; font-weight: 600; color: var(--ch-text-hi); margin: 10px 0 8px; }
+  .page-intro p { font-size: 13px; color: var(--ch-text-mid); }
+  .terms { display: flex; gap: 24px; padding: 32px 56px; flex-wrap: wrap; }
+  .terms .term { flex: 1; min-width: 340px; }
+  .rules { display: flex; gap: 16px; padding: 0 56px 56px; flex-wrap: wrap; }
+  .rule-card { background: var(--ch-basalt-2); border: 1px solid var(--ch-fog-dark); border-radius: 6px; padding: 14px 16px; flex: 1; min-width: 200px; }
+  .rule-card h3 { font-size: 12px; font-weight: 600; color: var(--ch-text-hi); font-family: var(--ch-font-body); }
+  .rule-card p { font-size: 11.5px; color: var(--ch-text-mid); margin-top: 6px; line-height: 1.5; }
+  .rule-card code { font-family: var(--ch-font-mono); font-size: 11px; color: var(--ch-patina); }
+</style>
+</head>
+<body>
+
+<header class="p-topbar">
+  <a class="p-brand" href="index.html" aria-label="ComputeHarbor product">
+    <span class="mark"><span class="hull"><i></i></span><span class="wake"><b></b><b></b></span></span>
+    <span class="name">ComputeHarbor</span>
+    <span class="crumb">/ CLI</span>
+  </a>
+  <div class="right">
+    <span class="p-mock-badge ok">REAL BINARIES</span>
+  </div>
+</header>
+
+<div class="page-intro">
+  <div class="kicker">Section 09 · Developer Experience</div>
+  <h1>CLI &amp; terminal branding</h1>
+  <p>Real binaries: <code class="mono">computeharbor</code> (Go control plane: serve · status · savings · billing), <code class="mono">computeharbor-worker</code>, <code class="mono">computeharbor-supervisor</code>, <code class="mono">computeharbor-batch</code> (Python console scripts). Today <code class="mono">status</code>, <code class="mono">savings</code> and <code class="mono">billing</code> emit indented JSON only — the styled tables below are the <strong>proposed</strong> human-output direction from the brand system.</p>
+</div>
+
+<div class="terms">
+  <div class="term">
+    <div class="term-bar">
+      <span class="dot r"></span><span class="dot o"></span><span class="dot g"></span>
+      <span class="title">zsh — computeharbor · proposed human output</span>
+    </div>
+    <div class="term-body"><span class="t-prompt">$</span> computeharbor serve -addr :8080
+<span class="t-dim">control-plane listening on :8080   state sqlite ./harbor.db</span>
+<span class="t-dim">healthz /healthz · readyz /readyz · metrics /metrics · console /ui</span>
+<span class="t-prompt">$</span> computeharbor status -org org-demo        <span class="t-dim"># proposed table view ↓</span>
+<span class="t-dim">JOB ID          STATE           WORKER    STEP        ATTEMPT</span>
+<span class="t-dim">job_01J8        </span><span class="t-green">RUNNING</span><span class="t-dim">         wk-104    2210/4000   2</span>
+<span class="t-dim">job_01J7        </span><span class="t-slate">MIGRATING</span><span class="t-dim">       wk-097    1480/4000   3</span>
+<span class="t-dim">job_01J6        </span><span class="t-ochre">CHECKPOINTING</span><span class="t-dim">   wk-102    4000/4000   1</span>
+<span class="t-dim">job_01J5        </span><span class="t-dim">QUEUED</span><span class="t-dim">          —         0/4000      0</span>
+<span class="t-prompt">$</span> computeharbor -gpu nvidia-a100-40gb -count 4 -hours 24 -preemptions 6 -recovery-sec 2 -fee 0.15
+<span class="t-dim"># → EstimateResult JSON (pkg/cost.Calculate)</span>
+<span class="t-dim">on-demand  $352.32   spot $105.61   fee $37.01</span>
+<span class="t-dim">net savings $209.70  (59.5% net / 70.0% gross)</span></div>
+  </div>
+
+  <div class="term">
+    <div class="term-bar">
+      <span class="dot r"></span><span class="dot o"></span><span class="dot g"></span>
+      <span class="title">computeharbor-worker — job_01J7 · proposed log format</span>
+    </div>
+    <div class="term-body"><span class="t-dim">14:02:11</span> step 1480/4000  loss 0.4127
+<span class="t-rust">14:02:31  SIGTERM received — spot eviction (30s)</span>
+<span class="t-rust">14:02:31</span>  checkpoint requested → checkpointing
+14:02:31  write lora_a.safetensors + lora_b.safetensors
+           + adamw_state + prng_state
+14:02:31  fsync → atomic rename latest.json
+<span class="t-green">14:02:31  checkpoint committed  ckpt_0814  sha256 ✓</span>
+<span class="t-green">           flush 0.737ms   restore 25.147ms  (median, local)</span>
+<span class="t-green">14:02:32  lease released — resumable on next worker</span>
+<span class="t-dim">-- attempt 3 assigned to wk-097 --</span>
+<span class="t-dim">14:03:02  manifest verified  sha256 ✓</span>
+<span class="t-dim">14:03:02  state restored → resume step 1480</span></div>
+  </div>
+</div>
+
+<div class="rules">
+  <div class="rule-card">
+    <h3>Human output</h3>
+    <p>Aligned tables, state colours (patina = running, ochre = checkpointing, slate = migrating, rust = failure), timestamps muted.</p>
+  </div>
+  <div class="rule-card">
+    <h3>Machine output</h3>
+    <p><code>--json</code> / <code>--manifest-out</code> stay pure JSON — no colour, no decoration, pipe-safe.</p>
+  </div>
+  <div class="rule-card">
+    <h3>Fallbacks</h3>
+    <p>Monochrome and reduced-colour terminals degrade to labels only; states never rely on colour alone.</p>
+  </div>
+  <div class="rule-card">
+    <h3>Prompt glyph</h3>
+    <p><code style="color:var(--ch-patina)">$</code> <span style="color:var(--ch-text-mid)">— patina prompt marker doubles as terminal-compatible brand mark</span></p>
+  </div>
+</div>
+
+<footer class="p-footer">
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="index.html">Product surfaces</a> · <a href="../index.html">Home</a> · <a href="https://github.com/creova-gif/computeharbor">GitHub</a></span>
+</footer>
+
+</body>
+</html>

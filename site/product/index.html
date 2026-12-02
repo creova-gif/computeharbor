@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product surfaces — ComputeHarbor</title>
+<meta name="description" content="Static recreations of ComputeHarbor product surfaces, aligned to the brand identity system and the real control-plane API.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="product.css">
+<style>
+  .hero { padding: 56px 40px 8px; max-width: 860px; }
+  .hero .kicker { font-family: var(--ch-font-mono); font-size: 12px; letter-spacing: 2px; color: var(--ch-patina); text-transform: uppercase; }
+  .hero h1 { font-family: var(--ch-font-display); font-size: 40px; font-weight: 700; letter-spacing: -1px; line-height: 48px; margin-top: 12px; }
+  .hero p { color: var(--ch-text-mid); font-size: 15px; margin-top: 14px; max-width: 640px; }
+  .surface-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; padding: 24px 40px 48px; }
+  .surface-card { background: var(--ch-basalt-2); border: 1px solid var(--ch-fog-dark); padding: 24px; display: flex; flex-direction: column; gap: 10px; text-decoration: none; }
+  .surface-card:hover { border-color: var(--ch-patina); }
+  .surface-card .no { font-family: var(--ch-font-mono); font-size: 10px; letter-spacing: 2px; color: var(--ch-copper); }
+  .surface-card h2 { font-family: var(--ch-font-display); font-size: 18px; font-weight: 600; color: var(--ch-text-hi); }
+  .surface-card p { font-size: 13px; color: var(--ch-text-mid); line-height: 1.55; flex: 1; }
+  .surface-card .src { font-family: var(--ch-font-mono); font-size: 10px; color: var(--ch-text-low); }
+  .surface-card .src code { color: var(--ch-patina); }
+</style>
+</head>
+<body>
+
+<header class="p-topbar">
+  <a class="p-brand" href="../index.html" aria-label="ComputeHarbor home">
+    <span class="mark"><span class="hull"><i></i></span><span class="wake"><b></b><b></b></span></span>
+    <span class="name">ComputeHarbor</span>
+    <span class="crumb">/ PRODUCT</span>
+  </a>
+  <div class="right">
+    <span class="p-mock-badge">STATIC MOCKUPS</span>
+    <a class="p-btn" href="https://github.com/creova-gif/computeharbor">GitHub</a>
+  </div>
+</header>
+
+<main class="p-main" style="flex:1">
+  <div class="hero">
+    <div class="kicker">Product surfaces</div>
+    <h1>Interface concepts, bound to the real API.</h1>
+    <p>Static recreations of the ComputeHarbor console surfaces designed in the brand identity system. Field names match <code class="mono">pkg/server</code>, <code class="mono">pkg/orchestrator</code> and <code class="mono">docs/openapi.yaml</code>; all job data is illustrative unless noted.</p>
+  </div>
+  <div class="surface-grid">
+    <a class="surface-card" href="dashboard.html">
+      <span class="no">03 · WORKLOADS</span>
+      <h2>GPU workload overview</h2>
+      <p>Org dashboard: active jobs, GPUs leased, preemptions ridden, est. savings — plus job leases, pool occupancy and the event feed.</p>
+      <span class="src">GET /v1/jobs · GET /v1/billing/summary</span>
+    </a>
+    <a class="surface-card" href="job-config.html">
+      <span class="no">04 · SUBMIT</span>
+      <h2>Fine-tuning job configuration</h2>
+      <p>New-job form and pool selection ranked by cost — the fields the real <code>POST /v1/jobs</code> and <code>/v1/cost/rank</code> accept.</p>
+      <span class="src">POST /v1/jobs · GET /v1/cost/rank</span>
+    </a>
+    <a class="surface-card" href="batch-inference.html">
+      <span class="no">05 · BATCH</span>
+      <h2>Batch inference workload</h2>
+      <p>Run config for <code>computeharbor-batch</code> plus the resumable prompt cursor — atomic SIGTERM recovery, zero rework.</p>
+      <span class="src">computeharbor-batch · batch_cursor.manifest.json</span>
+    </a>
+    <a class="surface-card" href="recovery.html">
+      <span class="no">06 · RECOVERY</span>
+      <h2>Checkpoint + interruption recovery</h2>
+      <p>One preemption end-to-end: SIGTERM → checkpoint flush → re-lease → resume, with the real CheckpointRef manifest fields.</p>
+      <span class="src">CheckpointRef · flush_latency_ms</span>
+    </a>
+    <a class="surface-card" href="fleet-monitor.html">
+      <span class="no">07 · FLEET</span>
+      <h2>GPU resource monitoring</h2>
+      <p>Pool occupancy, utilization history and per-pool health bars backed by Prometheus metrics exposition.</p>
+      <span class="src">GET /metrics · GET /v1/fleet/rank</span>
+    </a>
+    <a class="surface-card" href="report-template.html">
+      <span class="no">08 · REPORT</span>
+      <h2>Cost + workload report</h2>
+      <p>The monthly savings-report layout in print form, filled with catalog-priced estimates — the E1 audit deliverable.</p>
+      <span class="src">docs/discovery/report-template.md</span>
+    </a>
+    <a class="surface-card" href="cli.html">
+      <span class="no">09 · CLI</span>
+      <h2>CLI &amp; terminal branding</h2>
+      <p>Human output for <code>computeharbor serve/status/savings</code> and the worker binaries — JSON stays pipe-safe.</p>
+      <span class="src">control-plane/cmd · computeharbor-worker</span>
+    </a>
+  </div>
+</main>
+
+<footer class="p-footer">
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="../index.html">Home</a> · <a href="https://github.com/creova-gif/computeharbor">GitHub</a> · <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/RUNBOOK.md">Runbook</a></span>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New fine-tuning job — ComputeHarbor</title>
+<meta name="description" content="Configure a LoRA fine-tuning job for ComputeHarbor spot orchestration: job lease fields plus ranked pool selection.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="product.css">
+<style>
+  .pool-card { border: 1px solid var(--ch-fog-dark); padding: 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .pool-card.selected { border: 2px solid var(--ch-patina); }
+  .pool-card .pool-name { font-family: var(--ch-font-display); font-size: 16px; font-weight: 600; color: var(--ch-text-hi); }
+  .pool-card .pool-sub { font-family: var(--ch-font-mono); font-size: 11px; color: var(--ch-text-low); margin-top: 4px; }
+  .pool-card .price { font-family: var(--ch-font-mono); font-size: 15px; color: var(--ch-text-hi); text-align: right; }
+  .pool-card .price small { display:block; font-size: 11px; color: var(--ch-text-low); }
+  .pool-card.selected .price { color: var(--ch-patina); }
+  .est-box { background: var(--ch-basalt-2); padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+  .est-box .lbl { font-family: var(--ch-font-mono); font-size: 10px; letter-spacing: 1px; color: var(--ch-text-low); }
+  .est-box .note { font-size: 12px; color: var(--ch-text-mid); }
+  .submit-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--ch-fog-dark); padding-top: 20px; margin-top: auto; }
+  .submit-bar .est { font-family: var(--ch-font-mono); font-size: 13px; color: var(--ch-text-low); }
+  .submit-bar .est b { color: var(--ch-copper); }
+  .btn-submit { background: var(--ch-patina); color: var(--ch-surface); font-family: var(--ch-font-body); font-size: 15px; font-weight: 600; padding: 14px 28px; border: none; cursor: pointer; text-decoration: none; display: inline-block; }
+  .btn-submit:hover { background: var(--ch-patina-deep); }
+</style>
+</head>
+<body>
+
+<header class="p-topbar">
+  <a class="p-brand" href="index.html" aria-label="ComputeHarbor product">
+    <span class="mark"><span class="hull"><i></i></span><span class="wake"><b></b><b></b></span></span>
+    <span class="name">ComputeHarbor</span>
+    <span class="crumb">/ SUBMIT</span>
+  </a>
+  <div class="right">
+    <span class="p-mock-badge">CONCEPT UI</span>
+    <span class="p-org">ORG: org-demo</span>
+  </div>
+</header>
+
+<div class="p-shell">
+  <nav class="p-sidebar" aria-label="Product">
+    <div class="nav-label">CONSOLE</div>
+    <a href="dashboard.html">Workloads</a>
+    <a href="fleet-monitor.html">Fleet monitor</a>
+    <a href="report-template.html">Reports</a>
+    <div class="nav-label">SUBMIT</div>
+    <a class="active" href="job-config.html">Fine-tuning job</a>
+    <a href="batch-inference.html">Batch inference</a>
+    <div class="nav-label">OPERATIONS</div>
+    <a href="recovery.html">Recovery</a>
+    <a href="cli.html">CLI</a>
+    <div class="nav-foot">POST /v1/jobs<br>GET /v1/cost/rank<br>GET /v1/schedule</div>
+  </nav>
+
+  <main class="p-main">
+    <div class="p-pagehead">
+      <h1>New fine-tuning job</h1>
+      <div class="meta"><span class="p-mock-badge ok">CORE FIELDS = SubmitJobRequest</span></div>
+    </div>
+
+    <div class="p-content">
+      <div style="display:flex; gap:24px; flex-wrap:wrap;">
+        <div class="panel" style="flex:1.4; min-width:340px; padding:28px 32px; display:flex; flex-direction:column; gap:22px;">
+          <div class="form-grid">
+            <div class="field wide">
+              <span class="lbl">Job ID</span>
+              <div class="input">job_01J8XK2Q</div>
+            </div>
+            <div class="field wide">
+              <span class="lbl">Org ID</span>
+              <div class="input">org-demo</div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field wide">
+              <span class="lbl">GPU pool</span>
+              <div class="input sel">auto — ranked by /v1/schedule</div>
+            </div>
+            <div class="field">
+              <span class="lbl">Target steps</span>
+              <div class="input">4000</div>
+            </div>
+            <div class="field">
+              <span class="lbl">Max preemptions</span>
+              <div class="input">3</div>
+            </div>
+          </div>
+          <div class="field">
+            <span class="lbl">Workload profile — worker-side config (not in SubmitJobRequest)</span>
+            <div class="form-grid">
+              <div class="field"><span class="lbl" style="text-transform:none; letter-spacing:0;">Base model</span><div class="input sel">Qwen2.5-7B</div></div>
+              <div class="field"><span class="lbl" style="text-transform:none; letter-spacing:0;">Adapter</span><div class="input">LoRA · r=16 · α=32</div></div>
+              <div class="field"><span class="lbl" style="text-transform:none; letter-spacing:0;">Dataset</span><div class="input">instruct-v3.jsonl · 48,200 rows</div></div>
+            </div>
+          </div>
+          <div class="dropzone">Drop dataset · .jsonl / .parquet — uploaded to the worker checkpoint dir</div>
+          <div class="toggle-row">
+            <span style="font-size:14px; color:var(--ch-text-hi);">Mirror checkpoints to object store</span>
+            <span class="toggle"><i></i></span>
+          </div>
+          <p class="footnote">The control plane only needs <code>job_id, org_id, gpu, target_steps, max_preemptions</code> (docs/openapi.yaml → SubmitJobRequest). Model, adapter and dataset live in the worker/supervisor invocation — see <code>computeharbor-supervisor --help</code>.</p>
+        </div>
+
+        <div class="panel" style="flex:1; min-width:320px; display:flex; flex-direction:column;">
+          <div class="panel-head">
+            <span class="t">Pool selection</span>
+            <span class="meta">GET /v1/cost/rank?min_vram=24&count=1&hours=10&fee=0.12</span>
+          </div>
+          <div class="panel-body" style="padding:20px; display:flex; flex-direction:column; gap:12px; flex:1;">
+            <div class="pool-card selected">
+              <div>
+                <div class="pool-name">nvidia-l4-24gb</div>
+                <div class="pool-sub">gcp · us-central1 · avail 0.91</div>
+              </div>
+              <div class="price">$3.13<small>net / 10h</small></div>
+            </div>
+            <div class="pool-card">
+              <div>
+                <div class="pool-name">nvidia-a10g-24gb</div>
+                <div class="pool-sub">aws · us-east-1 · avail 0.90</div>
+              </div>
+              <div class="price">$4.62<small>net / 10h</small></div>
+            </div>
+            <div class="pool-card">
+              <div>
+                <div class="pool-name">nvidia-a100-40gb</div>
+                <div class="pool-sub">gcp · us-central1 · avail 0.84</div>
+              </div>
+              <div class="price">$14.09<small>net / 10h</small></div>
+            </div>
+            <div class="est-box">
+              <span class="lbl">NET ESTIMATE INCL. 12% SAVINGS FEE · RECOVERY OVERHEAD MODELED</span>
+              <span class="note">Prices are live quotes from the control-plane catalog (<code>pkg/cost</code>), not committed capacity. Recovery allowance: 12s per expected preemption (default in <code>RankPoolsForWorkload</code>).</span>
+            </div>
+            <div class="submit-bar" style="border-top:none; padding-top:0; margin-top:auto;">
+              <span class="est">EST. TOTAL <b>$3.13</b> / 10h active</span>
+              <a class="btn-submit" href="dashboard.html">Submit to queue →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<footer class="p-footer">
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="index.html">Product surfaces</a> · <a href="../index.html">Home</a> · <a href="https://github.com/creova-gif/computeharbor">GitHub</a></span>
+</footer>
+
+</body>
+</html>

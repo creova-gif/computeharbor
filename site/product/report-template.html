@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workload + cost report — ComputeHarbor</title>
+<meta name="description" content="Example ComputeHarbor monthly workload and cost report, matching docs/discovery/report-template.md and pkg/cost estimate output.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bone: #F2EEE3; --surface: #FBFAF5; --basalt: #131917; --basalt-2: #1C2623;
+    --fog: #DDD9CB; --fog-dark: #2C3833;
+    --ink: #1C2624; --ink-muted: #5A6663;
+    --patina: #2E7D6B; --patina-deep: #1F5A4C; --copper: #B26A3B;
+    --ochre: #C08A28; --rust: #B0492F; --slate: #4E7183;
+    --font-display: "Space Grotesk", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: var(--font-body); background: #DDD3BC; color: var(--ink); line-height: 1.6; padding: 48px 24px; }
+  .sheet { max-width: 1080px; margin: 0 auto; background: var(--bone); border: 1px solid var(--ink); padding: 56px 64px 40px; }
+  a { color: inherit; }
+  code { font-family: var(--font-mono); font-size: 0.92em; }
+
+  .rpt-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 24px; margin-bottom: 32px; gap: 16px; flex-wrap: wrap; }
+  .rpt-brand { display: flex; align-items: center; gap: 12px; }
+  .rpt-brand .mark { display: flex; align-items: flex-start; }
+  .rpt-brand .mark .hull { width: 18px; height: 26px; border: 4px solid var(--ink); display: flex; justify-content: flex-end; align-items: flex-start; box-sizing: border-box; }
+  .rpt-brand .mark .hull i { width: 7px; height: 7px; background: var(--ink); display: block; margin: 2px 2px 0 0; }
+  .rpt-brand .mark .wake { display: flex; align-items: center; gap: 4px; }
+  .rpt-brand .mark .wake b { display: block; height: 4px; background: var(--ink); }
+  .rpt-brand .mark .wake b:nth-child(1) { width: 9px; }
+  .rpt-brand .mark .wake b:nth-child(2) { width: 4px; background: var(--copper); }
+  .rpt-brand .name { font-family: var(--font-display); font-size: 20px; font-weight: 700; }
+  .rpt-meta { font-family: var(--font-mono); font-size: 12px; text-align: right; color: var(--ink-muted); line-height: 1.5; }
+  .rpt-meta .accent { color: var(--copper); letter-spacing: 2px; }
+
+  .kpis { display: flex; border: 1px solid var(--ink); margin-bottom: 32px; }
+  .kpi { flex: 1; padding: 22px; }
+  .kpi + .kpi { border-left: 1px solid var(--ink); }
+  .kpi .lbl { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; color: var(--ink-muted); }
+  .kpi .num { font-family: var(--font-display); font-size: 34px; font-weight: 700; line-height: 42px; color: var(--ink); margin-top: 2px; }
+  .kpi .num.copper { color: var(--copper); }
+
+  .rpt-table { border: 1px solid var(--ink); margin-bottom: 28px; }
+  .rpt-thead { display: flex; background: var(--ink); padding: 12px 20px; color: var(--bone); font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; }
+  .rpt-thead > span { flex: 1; }
+  .rpt-thead > span:first-child { flex: 1.2; }
+  .rpt-thead > span.r, .rpt-row .r { text-align: right; }
+  .rpt-row { display: flex; padding: 12px 20px; border-bottom: 1px solid var(--fog); font-family: var(--font-mono); font-size: 12px; color: var(--ink); }
+  .rpt-row:last-child { border-bottom: none; }
+  .rpt-row > span { flex: 1; }
+  .rpt-row > span:first-child { flex: 1.2; }
+  .rpt-row .muted { color: var(--ink-muted); }
+
+  .chart { margin-bottom: 12px; }
+  .chart-cap { display: flex; justify-content: space-between; margin-bottom: 12px; }
+  .chart-cap .l { font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); }
+  .chart-cap .r { font-family: var(--font-mono); font-size: 10px; color: var(--copper); }
+  .bars { display: flex; align-items: flex-end; gap: 10px; height: 110px; }
+  .bars .pair { display: flex; gap: 3px; align-items: flex-end; flex: 1; }
+  .bars .pair i { width: 26px; display: block; }
+  .bars .pair i.od { background: var(--fog); }
+  .bars .pair i.spot { background: var(--patina); }
+  .legend { display: flex; gap: 18px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+
+  .estimate { border: 1px solid var(--ink); margin: 28px 0; }
+  .est-row { display: flex; justify-content: space-between; padding: 14px 24px; border-bottom: 1px solid var(--fog); font-size: 14px; }
+  .est-row:last-child { border-bottom: none; }
+  .est-row .k { color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; }
+  .est-row .v { font-family: var(--font-mono); font-size: 14px; color: var(--ink); }
+  .est-row.total { background: var(--ink); }
+  .est-row.total .k { color: var(--patina); }
+  .est-row.total .v { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--copper); }
+
+  .rpt-foot { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--ink); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); line-height: 1.7; }
+  .back { display: inline-block; margin-bottom: 20px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); text-decoration: none; }
+  .back:hover { color: var(--copper); }
+
+  @media (max-width: 820px) {
+    body { padding: 16px; }
+    .sheet { padding: 32px 24px; }
+    .kpis { flex-direction: column; }
+    .kpi + .kpi { border-left: none; border-top: 1px solid var(--ink); }
+    .rpt-thead, .rpt-row { font-size: 11px; padding: 10px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<a class="back" href="index.html">← product surfaces</a>
+
+<main class="sheet">
+  <header class="rpt-head">
+    <div class="rpt-brand">
+      <span class="mark"><span class="hull"><i></i></span><span class="wake"><b></b><b></b></span></span>
+      <span class="name">ComputeHarbor</span>
+    </div>
+    <div class="rpt-meta">
+      <span class="accent">WORKLOAD + COST REPORT</span><br>
+      NOV 2025 · ORG-DEMO · EXAMPLE — ILLUSTRATIVE FIGURES
+    </div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><div class="lbl">GPU-HOURS CONSUMED</div><div class="num">412</div></div>
+    <div class="kpi"><div class="lbl">JOBS COMPLETED</div><div class="num">38</div></div>
+    <div class="kpi"><div class="lbl">PREEMPTIONS SURVIVED</div><div class="num">61</div></div>
+    <div class="kpi"><div class="lbl">NET SPEND (EST.)</div><div class="num copper">$4,182</div></div>
+  </div>
+
+  <div class="rpt-table">
+    <div class="rpt-thead">
+      <span>JOB</span><span>POOL</span><span>PREEMPT</span><span class="r">HOURS</span><span class="r">NET COST</span>
+    </div>
+    <div class="rpt-row"><span>lora-qwen-7b</span><span class="muted">nvidia-a100-40gb</span><span>3</span><span class="r">96</span><span class="r">$541.00</span></div>
+    <div class="rpt-row"><span>batch-embed-014</span><span class="muted">nvidia-l4-24gb</span><span>2</span><span class="r">140</span><span class="r">$134.40</span></div>
+    <div class="rpt-row"><span>lora-llama-8b</span><span class="muted">nvidia-a10g-24gb</span><span>4</span><span class="r">88</span><span class="r">$162.60</span></div>
+    <div class="rpt-row"><span>synth-gen-h100</span><span class="muted">nvidia-h100-80gb</span><span>1</span><span class="r">88</span><span class="r">$1,163.90</span></div>
+  </div>
+
+  <div class="chart">
+    <div class="chart-cap">
+      <span class="l">ON-DEMAND EQUIVALENT (FOG) VS ACTUAL SPOT+FEE (PATINA) — W1–W4</span>
+      <span class="r">FIGURES FROM /v1/billing/summary</span>
+    </div>
+    <div class="bars" role="img" aria-label="Weekly bar chart comparing on-demand equivalent cost to actual spot plus fee cost">
+      <div class="pair"><i class="od" style="height:104px"></i><i class="spot" style="height:64px"></i></div>
+      <div class="pair"><i class="od" style="height:110px"></i><i class="spot" style="height:66px"></i></div>
+      <div class="pair"><i class="od" style="height:98px"></i><i class="spot" style="height:58px"></i></div>
+      <div class="pair"><i class="od" style="height:106px"></i><i class="spot" style="height:62px"></i></div>
+      <div class="pair"><i class="od" style="height:92px"></i><i class="spot" style="height:55px"></i></div>
+      <div class="pair"><i class="od" style="height:100px"></i><i class="spot" style="height:60px"></i></div>
+      <div class="pair"><i class="od" style="height:108px"></i><i class="spot" style="height:64px"></i></div>
+      <div class="pair"><i class="od" style="height:96px"></i><i class="spot" style="height:57px"></i></div>
+    </div>
+    <div class="legend" style="margin-top:10px;">
+      <span><i style="background:var(--fog)"></i>on-demand equivalent</span>
+      <span><i style="background:var(--patina)"></i>actual spot + fee</span>
+    </div>
+  </div>
+
+  <section class="estimate" aria-label="Single-job estimate example">
+    <div class="est-row"><span class="k">Example estimate — nvidia-a100-40gb ×4 · 24h active · 6 expected preemptions · 15% fee</span><span class="v">pkg/cost.Calculate — real output</span></div>
+    <div class="est-row"><span class="k">On-demand cost (OnDemandCostUSD)</span><span class="v">$352.32</span></div>
+    <div class="est-row"><span class="k">Raw spot cost (RawSpotCostUSD)</span><span class="v">$105.61</span></div>
+    <div class="est-row"><span class="k">Gross savings (GrossSavingsUSD)</span><span class="v">$246.71 · 70.0% of on-demand</span></div>
+    <div class="est-row"><span class="k">Platform fee 15% (PlatformFeeUSD)</span><span class="v">$37.01</span></div>
+    <div class="est-row"><span class="k">Net cost to you (NetCustomerCostUSD)</span><span class="v">$142.62</span></div>
+    <div class="est-row"><span class="k">Net savings fraction (NetSavingsFraction)</span><span class="v">59.5% — below the 60% MeetsTargetSavings gate</span></div>
+    <div class="est-row total"><span class="k">Net savings vs on-demand</span><span class="v">$209.70</span></div>
+  </section>
+  <p style="font-size:12px; color:var(--ink-muted); margin-bottom:24px;">
+    Field names are verbatim from <code>EstimateResult</code> in <code>pkg/cost/calculator.go</code> and the
+    <code>BillingSummary</code> schema in <code>docs/openapi.yaml</code>. Per
+    <code>docs/discovery/report-template.md</code>, quote <code>NetSavingsFraction</code> and
+    <code>GrossSavingsFraction</code> separately and disclose both; estimates are catalog-priced, not invoices.
+  </p>
+
+  <footer class="rpt-foot">
+    <span>COMPUTEHARBOR · ORCHESTRATION REPORT · GENERATED FROM CONTROL-PLANE BILLING DATA · ESTIMATES, NOT INVOICES</span>
+    <span>PRICE BASIS: pkg/cost CATALOG, DATED — see docs/discovery/report-template.md</span>
+  </footer>
+</main>
+
+</body>
+</html>

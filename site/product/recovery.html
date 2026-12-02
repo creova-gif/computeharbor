@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interruption recovery — ComputeHarbor</title>
+<meta name="description" content="How ComputeHarbor recovers a training job from a spot preemption: SIGTERM, checkpoint flush, re-lease, resume — with bit-for-bit parity.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="product.css">
+<style>
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 220px; border-bottom: 2px solid #3A4742; border-left: 2px solid #3A4742; padding-left: 6px; }
+  .bars i { width: 26px; flex-shrink: 0; display: block; }
+  .bars i.p { background: var(--ch-patina); }
+  .bars i.deep { background: var(--ch-patina-deep); }
+  .bars i.rust { background: var(--ch-rust); width: 10px; }
+  .callout { border-left: 3px solid var(--ch-patina); padding: 14px 18px; }
+  .callout p { font-size: 14px; line-height: 150%; color: var(--ch-text-mid); }
+</style>
+</head>
+<body>
+
+<header class="p-topbar">
+  <a class="p-brand" href="index.html" aria-label="ComputeHarbor product">
+    <span class="mark"><span class="hull"><i></i></span><span class="wake"><b></b><b></b></span></span>
+    <span class="name">ComputeHarbor</span>
+    <span class="crumb">/ RECOVERY</span>
+  </a>
+  <div class="right">
+    <span class="p-mock-badge">CONCEPT UI</span>
+    <span class="p-org">JOB: job-003</span>
+  </div>
+</header>
+
+<div class="p-shell">
+  <nav class="p-sidebar" aria-label="Product">
+    <div class="nav-label">CONSOLE</div>
+    <a href="dashboard.html">Workloads</a>
+    <a href="fleet-monitor.html">Fleet monitor</a>
+    <a href="report-template.html">Reports</a>
+    <div class="nav-label">SUBMIT</div>
+    <a href="job-config.html">Fine-tuning job</a>
+    <a href="batch-inference.html">Batch inference</a>
+    <div class="nav-label">OPERATIONS</div>
+    <a class="active" href="recovery.html">Recovery</a>
+    <a href="cli.html">CLI</a>
+    <div class="nav-foot">POST /v1/jobs/{id}/sigterm<br>POST /v1/jobs/{id}/checkpoint</div>
+  </nav>
+
+  <main class="p-main">
+    <div class="p-pagehead">
+      <h1>Interruption recovery — job-003</h1>
+      <div class="meta"><span class="p-mock-badge ok">BENCHMARK-ALIGNED FIGURES</span></div>
+    </div>
+
+    <div class="p-content">
+      <div class="panel" style="padding:32px 40px;">
+        <div class="t" style="font-family:var(--ch-font-mono); font-size:10px; letter-spacing:2px; color:var(--ch-text-low); margin-bottom:14px;">LEASE TIMELINE — ONE PREEMPTION, FULL RECOVERY</div>
+        <div class="timeline">
+          <div class="tl-seg running"><span>RUNNING · a100-40gb</span></div>
+          <div class="tl-seg sigterm"></div>
+          <div class="tl-seg ckpt"><span>CKPT</span></div>
+          <div class="tl-seg migrating"><span>MIGRATING</span></div>
+          <div class="tl-seg running"><span>RUNNING · a10g us-east-1</span></div>
+        </div>
+        <div class="tl-axis" style="margin-bottom:40px;">
+          <span>t+0</span>
+          <span style="color:var(--ch-rust)">SIGTERM 30s notice</span>
+          <span style="color:var(--ch-ochre)">flush 0.74ms</span>
+          <span>re-lease +24.4ms</span>
+          <span style="color:var(--ch-patina)">resumed @ step 41 · t+25.1ms</span>
+        </div>
+
+        <div style="display:flex; gap:24px; flex-wrap:wrap;">
+          <div class="panel" style="flex:1.5; min-width:320px; background:var(--ch-basalt-2);">
+            <div class="panel-head">
+              <span class="t">Loss — bit-for-bit parity vs baseline</span>
+              <span class="meta" style="color:var(--ch-patina)">15/15 MATCH</span>
+            </div>
+            <div class="panel-body" style="padding:20px 24px 8px;">
+              <div class="bars" role="img" aria-label="Loss curve: 15 checkpoints, one SIGTERM interruption, curve resumes without restart">
+                <i class="p" style="height:200px"></i><i class="p" style="height:182px"></i><i class="p" style="height:166px"></i>
+                <i class="p" style="height:150px"></i><i class="rust" style="height:150px"></i><i class="p" style="height:148px"></i>
+                <i class="p" style="height:132px"></i><i class="p" style="height:118px"></i><i class="p" style="height:104px"></i>
+                <i class="p" style="height:92px"></i><i class="p" style="height:80px"></i><i class="deep" style="height:68px"></i>
+              </div>
+              <p class="footnote" style="padding:12px 6px 10px;">Rust mark = SIGTERM. The curve does not restart — it resumes. Verified by <code>make chaos</code>: 15 real SIGTERMs, 0 parity failures.</p>
+            </div>
+          </div>
+
+          <div style="flex:1; min-width:280px; display:flex; flex-direction:column; gap:24px;">
+            <div class="panel">
+              <div class="panel-head"><span class="t">Checkpoint manifest</span><span class="meta">CheckpointRef</span></div>
+              <div class="panel-body" style="padding:16px 20px;">
+                <div class="events" style="line-height:200%;">
+                  <div><span class="ev-hi">step:</span> 41 · <span class="ev-hi">epoch:</span> 2 · <span class="ev-hi">loss:</span> 0.412</div>
+                  <div><span class="ev-hi">safetensors_uri:</span> gs://ch-ckpt/job-003/step-41.safetensors</div>
+                  <div><span class="ev-hi">manifest_uri:</span> gs://ch-ckpt/job-003/latest.json</div>
+                  <div><span class="ev-patina">sha256 ✓ verified</span> · flushed_at 14:02:31Z</div>
+                  <div><span class="ev-ochre">flush_latency_ms:</span> 737</div>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex; gap:16px;">
+              <div class="stat-card" style="flex:1;"><div class="lbl">Flush</div><div class="num">0.74<small>ms</small></div></div>
+              <div class="stat-card" style="flex:1;"><div class="lbl">Recovery</div><div class="num">25.1<small>ms</small></div></div>
+              <div class="stat-card" style="flex:1;"><div class="lbl">Steps lost</div><div class="num" style="color:var(--ch-copper)">0</div></div>
+            </div>
+            <div class="callout">
+              <p>What survived: adapter weights, optimizer moments, PRNG state — exactly what training needed. Nothing else moved.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<footer class="p-footer">
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="index.html">Product surfaces</a> · <a href="../index.html">Home</a> · <a href="https://github.com/creova-gif/computeharbor">GitHub</a></span>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs — ComputeHarbor</title>
+<meta name="description" content="ComputeHarbor documentation — install the worker, start the control plane, submit spot-GPU jobs, and read the CLI reference.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bone: #F2EEE3; --surface: #FBFAF5; --basalt: #131917; --basalt-2: #1C2623;
+    --fog: #DDD9CB; --fog-dark: #2C3833;
+    --ink: #1C2624; --ink-muted: #5A6663; --ink-faint: #5A6663;
+    --patina: #2E7D6B; --patina-deep: #1F5A4C; --copper: #B26A3B;
+    --ochre: #C08A28; --rust: #B0492F; --slate: #4E7183;
+    --text-hi: #F2EEE3; --text-mid: #A8B4AE; --text-low: #8A9A93;
+    --font-display: "Space Grotesk", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: var(--font-body); background: var(--basalt); color: var(--text-hi); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+
+  /* Nav — identical to site/index.html */
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 28px 64px; border-bottom: 1px solid var(--fog-dark); }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand .mark { display: flex; align-items: center; }
+  .brand .mark .hull { width: 22px; height: 32px; border: 5px solid var(--patina); border-bottom-width: 5px; display: flex; justify-content: flex-end; align-items: flex-start; box-sizing: border-box; }
+  .brand .mark .hull i { width: 8px; height: 8px; background: var(--patina); display: block; margin: 2px 2px 0 0; }
+  .brand .mark .wake { display: flex; align-items: center; gap: 5px; margin-left: 0; }
+  .brand .mark .wake b { display: block; height: 5px; background: var(--patina); }
+  .brand .mark .wake b:nth-child(1) { width: 10px; }
+  .brand .mark .wake b:nth-child(2) { width: 5px; background: var(--copper); }
+  .brand .name { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--text-hi); }
+  .brand .ver { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); border: 1px solid var(--fog-dark); padding: 3px 8px; margin-left: 4px; }
+  nav .links { display: flex; align-items: center; gap: 32px; }
+  nav .links a { font-size: 14px; color: var(--text-mid); text-decoration: none; }
+  nav .links a:hover { color: var(--text-hi); }
+  nav .links a.active { color: var(--patina); font-weight: 600; }
+  .btn-bone { display: inline-block; background: var(--bone); color: var(--basalt); font-size: 14px; font-weight: 600; padding: 10px 20px; text-decoration: none; }
+  .btn-bone:hover { background: var(--fog); }
+
+  /* Docs layout: left sidebar / content / right rail */
+  .docs-shell { display: flex; border-bottom: 1px solid var(--fog-dark); min-height: 640px; }
+  .side { width: 260px; flex-shrink: 0; border-right: 1px solid var(--fog-dark); padding: 32px 24px; display: flex; flex-direction: column; gap: 6px; }
+  .side .grp { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--text-low); text-transform: uppercase; margin: 18px 0 10px; }
+  .side .grp:first-child { margin-top: 0; }
+  .side a, .side span.plain { display: block; font-size: 14px; color: var(--text-mid); text-decoration: none; padding: 5px 12px; border-left: 3px solid transparent; margin-left: -15px; }
+  .side a:hover { color: var(--text-hi); }
+  .side a.active { color: var(--text-hi); font-weight: 600; border-left-color: var(--patina); padding-left: 9px; }
+  .side span.plain { color: var(--text-low); }
+
+  .content { flex: 1; padding: 44px 56px; display: flex; flex-direction: column; gap: 20px; max-width: 760px; }
+  .kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 2px; color: var(--copper); text-transform: uppercase; }
+  .content h1 { font-family: var(--font-display); font-size: 38px; font-weight: 700; letter-spacing: -1px; line-height: 46px; }
+  .lede { font-size: 15px; line-height: 160%; color: var(--text-mid); max-width: 640px; }
+  .crumb { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); letter-spacing: 1px; text-transform: uppercase; }
+
+  .codeblock { background: var(--basalt-2); border: 1px solid var(--fog-dark); padding: 24px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .codeblock .c { font-family: var(--font-mono); font-size: 13px; line-height: 20px; color: var(--text-hi); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .codeblock .c.dim { color: var(--text-low); }
+  .codeblock .c.ok { color: var(--patina); }
+
+  .statrow { display: flex; border: 1px solid var(--fog-dark); margin-top: 8px; }
+  .statcell { flex: 1; padding: 14px 18px; }
+  .statcell + .statcell { border-left: 1px solid var(--fog-dark); }
+  .statcell .lbl { font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; color: var(--copper); text-transform: uppercase; }
+  .statcell .num { font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 32px; color: var(--text-hi); }
+
+  .cards { display: flex; gap: 24px; margin-top: 8px; flex-wrap: wrap; }
+  .card { flex: 1; min-width: 220px; background: var(--basalt-2); padding: 24px; display: flex; flex-direction: column; gap: 10px; text-decoration: none; }
+  .card:hover { border-color: var(--text-low); }
+  .card .tag { font-family: var(--font-mono); font-size: 12px; }
+  .card .tag.rust { color: var(--rust); }
+  .card .tag.ochre { color: var(--ochre); }
+  .card .tag.patina { color: var(--patina); }
+  .card .tag.slate { color: var(--slate); }
+  .card h3 { font-family: var(--font-display); font-size: 18px; font-weight: 600; color: var(--text-hi); }
+  .card p { font-size: 13px; line-height: 1.55; color: var(--text-mid); }
+  .card .go { font-family: var(--font-mono); font-size: 12px; color: var(--patina); margin-top: auto; }
+
+  .note { border: 1px solid var(--fog-dark); border-left: 3px solid var(--ochre); background: var(--basalt-2); border-radius: 4px; padding: 12px 16px; font-size: 12.5px; line-height: 16px; color: var(--text-mid); }
+  .note strong { color: var(--text-hi); }
+  .note code { font-family: var(--font-mono); font-size: 11px; color: var(--text-hi); }
+
+  .rail { width: 190px; flex-shrink: 0; border-left: 1px solid var(--fog-dark); padding: 32px 24px; display: flex; flex-direction: column; gap: 8px; }
+  .rail .lbl { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--text-low); text-transform: uppercase; margin-bottom: 4px; }
+  .rail a { font-size: 13px; color: var(--text-mid); text-decoration: none; }
+  .rail a:hover { color: var(--text-hi); }
+  .rail a.active { color: var(--patina); }
+
+  footer { padding: 32px 64px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--text-low); }
+  footer a { color: var(--text-mid); text-decoration: none; }
+  footer a:hover { color: var(--text-hi); }
+
+  @media (max-width: 1100px) {
+    .rail { display: none; }
+  }
+  @media (max-width: 900px) {
+    nav, footer { padding-left: 24px; padding-right: 24px; }
+    .docs-shell { flex-direction: column; }
+    .side { width: auto; border-right: none; border-bottom: 1px solid var(--fog-dark); flex-direction: row; flex-wrap: wrap; gap: 4px 16px; padding: 20px 24px; }
+    .side .grp { width: 100%; margin: 8px 0 0; }
+    .side a, .side span.plain { margin-left: 0; padding: 4px 0; border-left: none; }
+    .content { padding: 32px 24px; }
+    .content h1 { font-size: 30px; letter-spacing: -0.5px; line-height: 36px; }
+    .statrow { flex-direction: column; }
+    .statcell + .statcell { border-left: none; border-top: 1px solid var(--fog-dark); }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="brand" href="../index.html" aria-label="ComputeHarbor — home">
+    <span class="mark">
+      <span class="hull"><i></i></span>
+      <span class="wake"><b></b><b></b></span>
+    </span>
+    <span class="name">ComputeHarbor</span>
+    <span class="ver">v0.2.4</span>
+  </a>
+  <div class="links">
+    <a href="../index.html#how">How it works</a>
+    <a href="../index.html#pricing">Pricing model</a>
+    <a href="index.html" class="active" aria-current="page">Docs</a>
+    <a class="btn-bone" href="https://github.com/creova-gif/computeharbor">GitHub</a>
+  </div>
+</nav>
+
+<div class="docs-shell">
+  <aside class="side" aria-label="Documentation">
+    <div class="grp">Getting started</div>
+    <a href="index.html" class="active" aria-current="page">Quickstart</a>
+    <a href="cli.html">CLI reference</a>
+    <span class="plain">Install worker</span>
+    <div class="grp">Concepts</div>
+    <span class="plain">Job leases</span>
+    <a href="#checkpoints">Checkpoints &amp; recovery</a>
+    <span class="plain">Lease state machine</span>
+    <span class="plain">Pool ranking</span>
+    <div class="grp">Reference</div>
+    <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/openapi.yaml">HTTP API ↗</a>
+    <a href="https://github.com/creova-gif/computeharbor/tree/main/docs/adr">ADRs ↗</a>
+    <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/RUNBOOK.md">Runbook ↗</a>
+  </aside>
+
+  <main class="content">
+    <div class="crumb">docs / quickstart</div>
+    <div class="kicker">Getting started · 01</div>
+    <h1>Quickstart</h1>
+    <p class="lede">Three installs get you a running control plane and a checkpoint-safe worker. Everything below is copy-pasteable against the released <code>v0.2.4</code> artifacts.</p>
+
+    <div class="codeblock" role="group" aria-label="Install commands">
+      <div class="c dim"># Python worker package (console scripts: computeharbor-worker, -supervisor, -batch)</div>
+      <div class="c">pip install computeharbor-worker          # PyPI</div>
+      <div class="c dim"># Control plane + worker container images</div>
+      <div class="c">docker pull ghcr.io/creova-gif/computeharbor-control-plane:latest</div>
+      <div class="c">docker pull ghcr.io/creova-gif/computeharbor-worker:latest</div>
+      <div class="c dim"># Go binaries (linux/darwin amd64+arm64) on GitHub Releases</div>
+      <div class="c">go install github.com/creova-gif/computeharbor/control-plane/cmd/computeharbor@latest</div>
+    </div>
+
+    <h2 id="checkpoints" style="font-family:var(--font-display); font-size:22px; font-weight:600; color:var(--text-hi); margin-top:16px;">Checkpoints &amp; recovery</h2>
+    <p class="lede" style="font-size:14px;">On <code>SIGTERM</code>, the worker flushes LoRA adapter matrices, AdamW moment buffers and PRNG state to a Safetensors file, calls <code>fsync</code>, then swaps <code>latest.json</code> atomically. The control plane re-leases the job on a new pool with bit-for-bit state.</p>
+
+    <div class="codeblock" role="group" aria-label="Checkpoint commit example">
+      <div class="c dim"># commit a checkpoint from the worker</div>
+      <div class="c">curl -X POST $CP/v1/jobs/job-001/checkpoint \</div>
+      <div class="c">  -H "X-Org-ID: org-demo" \</div>
+      <div class="c">  -d '{"step": 30, "loss": 0.412, "safetensors_uri": "..."}'</div>
+      <div class="c ok">→ 200 OK · lease → MIGRATING</div>
+    </div>
+
+    <div class="statrow" role="list" aria-label="Measured checkpoint metrics">
+      <div class="statcell" role="listitem"><div class="lbl">Flush median</div><div class="num">0.737 ms</div></div>
+      <div class="statcell" role="listitem"><div class="lbl">SIGTERM→restore</div><div class="num">25.1 ms</div></div>
+      <div class="statcell" role="listitem"><div class="lbl">Loss parity</div><div class="num">15/15</div></div>
+    </div>
+    <p class="lede" style="font-size:12px; color:var(--text-low);">Measured on Apple Silicon, Python 3.12, 5 trials × 3 real SIGTERMs. Reproduce with <code>make chaos</code>.</p>
+
+    <h2 style="font-family:var(--font-display); font-size:22px; font-weight:600; color:var(--text-hi); margin-top:16px;">Run the control plane</h2>
+    <div class="codeblock" role="group" aria-label="Serve command">
+      <div class="c">computeharbor serve -addr :8080 -state-file /tmp/computeharbor-state.json</div>
+      <div class="c dim"># then submit a job via the API or run the bundled example:</div>
+      <div class="c">.venv/bin/python examples/quickstart.py</div>
+      <div class="c ok">→ listening on :8080 · GET /healthz, /readyz, /ui, /metrics</div>
+    </div>
+
+    <div class="note"><strong>Note:</strong> <code>computeharbor savings</code> prints a <em>modelled estimate</em> of spot-vs-on-demand cost — not a billing quote. Real invoices come from <code>computeharbor billing</code>.</div>
+
+    <h2 style="font-family:var(--font-display); font-size:22px; font-weight:600; color:var(--text-hi); margin-top:16px;">Where to next</h2>
+    <div class="cards">
+      <a class="card" href="cli.html">
+        <div class="tag patina">REFERENCE</div>
+        <h3>CLI reference</h3>
+        <p>Every <code>computeharbor</code> subcommand and Python worker entrypoint, with flags and defaults.</p>
+        <div class="go">docs/cli/computeharbor →</div>
+      </a>
+      <a class="card" href="https://github.com/creova-gif/computeharbor/blob/main/docs/openapi.yaml" target="_blank" rel="noopener">
+        <div class="tag slate">API</div>
+        <h3>HTTP API</h3>
+        <p>OpenAPI 3.1 spec for job leases, heartbeats, checkpoints, scheduling and billing.</p>
+        <div class="go">openapi.yaml ↗</div>
+      </a>
+      <a class="card" href="https://github.com/creova-gif/computeharbor" target="_blank" rel="noopener">
+        <div class="tag ochre">SOURCE</div>
+        <h3>Runbook &amp; ADRs</h3>
+        <p>SRE operations, incident response, and the architecture decision records behind the design.</p>
+        <div class="go">github.com/creova-gif ↗</div>
+      </a>
+    </div>
+  </main>
+
+  <aside class="rail" aria-label="On this page">
+    <div class="lbl">On this page</div>
+    <a href="#checkpoints" class="active">Checkpoints &amp; recovery</a>
+    <a href="cli.html">CLI reference</a>
+    <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/openapi.yaml">HTTP API</a>
+    <a href="https://github.com/creova-gif/computeharbor/tree/main/docs/adr">ADRs</a>
+  </aside>
+</div>
+
+<footer>
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="../index.html">Home</a> · <a href="https://github.com/creova-gif/computeharbor">GitHub</a> · <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/RUNBOOK.md">Runbook</a></span>
+</footer>
+
+</body>
+</html>

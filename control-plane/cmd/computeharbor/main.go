@@ -53,9 +53,35 @@ func run(args []string, out io.Writer) error {
 	recoverySec := fs.Float64("recovery-sec", 12.0, "Checkpoint and reschedule time in seconds")
 	fee := fs.Float64("fee", 0.12, "Platform savings fee fraction")
 	rankVRAM := fs.Int("rank-vram", 0, "If > 0, rank all spot pools meeting minimum VRAM GB")
+	format := fs.String("format", "json", "Output format: json or table")
 
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+
+	if strings.EqualFold(strings.TrimSpace(*format), "table") {
+		if *rankVRAM > 0 {
+			ranked, err := cost.RankPoolsForWorkload(*rankVRAM, *count, *hours, *fee)
+			if err != nil {
+				return err
+			}
+			return renderRankTable(ranked, out)
+		}
+		res, err := cost.Calculate(cost.EstimateRequest{
+			GPU:                cost.GPUType(*gpu),
+			GPUCount:           *count,
+			ActiveTrainingHrs:  *hours,
+			ExpectedPreempts:   *preempts,
+			RecoverySeconds:    *recoverySec,
+			SavingsFeeFraction: *fee,
+		})
+		if err != nil {
+			return err
+		}
+		return renderEstimateTable(res, out)
+	}
+	if !strings.EqualFold(strings.TrimSpace(*format), "json") && strings.TrimSpace(*format) != "" {
+		return fmt.Errorf("invalid -format %q: want json or table", *format)
 	}
 
 	enc := json.NewEncoder(out)

@@ -964,31 +964,34 @@ components:
       required:
         - org_id
         - total_jobs
-        - total_gpu_hours
-        - on_demand_cost_usd
-        - spot_cost_usd
-        - gross_savings_usd
+        - completed_jobs
+        - total_steps
+        - total_preemptions
+        - estimated_on_demand_usd
+        - estimated_spot_usd
         - platform_fee_usd
-        - net_customer_cost_usd
+        - net_savings_usd
+        - net_savings_fraction
       properties:
         org_id:
           type: string
         total_jobs:
           type: integer
           minimum: 0
-        total_gpu_hours:
+        completed_jobs:
+          type: integer
+          minimum: 0
+        total_steps:
+          type: integer
+          minimum: 0
+        total_preemptions:
+          type: integer
+          minimum: 0
+        estimated_on_demand_usd:
           type: number
           format: double
           minimum: 0
-        on_demand_cost_usd:
-          type: number
-          format: double
-          minimum: 0
-        spot_cost_usd:
-          type: number
-          format: double
-          minimum: 0
-        gross_savings_usd:
+        estimated_spot_usd:
           type: number
           format: double
           minimum: 0
@@ -996,13 +999,12 @@ components:
           type: number
           format: double
           minimum: 0
-        net_customer_cost_usd:
+        net_savings_usd:
           type: number
           format: double
-          minimum: 0
-        currency:
-          type: string
-          default: USD
+        net_savings_fraction:
+          type: number
+          format: double
 
     BarrierRequest:
       type: object

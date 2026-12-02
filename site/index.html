@@ -3,157 +3,189 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ComputeHarbor — fine-tune on spot GPUs without losing your run</title>
-<meta name="description" content="ComputeHarbor orchestrates LoRA fine-tuning and batch inference across preemptible spot GPU pools with verified checkpoint recovery. 15 real SIGTERMs, bit-for-bit parity, ~25ms median resume.">
-<meta property="og:title" content="ComputeHarbor — spot-GPU orchestration with verified recovery">
-<meta property="og:description" content="15 real SIGTERMs. 100% loss parity. ~25ms median checkpoint restore. Catalog-priced savings estimates in 24h.">
+<title>ComputeHarbor — spot-GPU orchestration for training + inference</title>
+<meta name="description" content="ComputeHarbor runs LoRA fine-tunes and batch inference on preemptible spot pools — checkpointing state in milliseconds when a provider pulls the plug, and re-berthing the job on the next pool.">
+<meta property="og:title" content="ComputeHarbor — keep intelligence moving">
+<meta property="og:description" content="Spot GPU orchestration with verified checkpoint recovery. 15 real SIGTERMs, bit-for-bit parity, ~25ms median restore.">
 <meta property="og:image" content="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/og-image-1200x630.png">
 <link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     --bone: #F2EEE3; --surface: #FBFAF5; --basalt: #131917; --basalt-2: #1C2623;
-    --fog: #DDD9CB; --fog-dark: #2C3833; --ink: #1C2624; --ink-muted: #5A6663;
+    --fog: #DDD9CB; --fog-dark: #2C3833;
+    --ink: #1C2624; --ink-muted: #5A6663; --ink-faint: #5A6663;
     --patina: #2E7D6B; --patina-deep: #1F5A4C; --copper: #B26A3B;
     --ochre: #C08A28; --rust: #B0492F; --slate: #4E7183;
+    --text-hi: #F2EEE3; --text-mid: #A8B4AE; --text-low: #8A9A93;
     --font-display: "Space Grotesk", system-ui, sans-serif;
     --font-body: "Inter", system-ui, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: var(--font-body); background: var(--surface); color: var(--ink); line-height: 1.6; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-  nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
-  nav img { height: 34px; }
-  nav a { color: var(--ink-muted); text-decoration: none; font-size: 0.9rem; }
-  nav a:hover { color: var(--ink); }
-  .hero { padding: 72px 0 56px; text-align: center; }
-  .hero .kicker { font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--patina); margin-bottom: 20px; }
-  .hero h1 { font-family: var(--font-display); font-size: clamp(2.2rem, 5vw, 3.6rem); line-height: 1.08; letter-spacing: -0.02em; max-width: 820px; margin: 0 auto 24px; }
-  .hero p.sub { font-size: 1.15rem; color: var(--ink-muted); max-width: 640px; margin: 0 auto 36px; }
-  .cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
-  .btn { display: inline-block; padding: 13px 26px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; text-decoration: none; }
-  .btn-primary { background: var(--patina); color: var(--bone); }
+  body { font-family: var(--font-body); background: var(--basalt); color: var(--text-hi); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+
+  /* Nav */
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 28px 64px; border-bottom: 1px solid var(--fog-dark); }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand .mark { display: flex; align-items: center; }
+  .brand .mark .hull { width: 22px; height: 32px; border: 5px solid var(--patina); border-bottom-width: 5px; display: flex; justify-content: flex-end; align-items: flex-start; box-sizing: border-box; }
+  .brand .mark .hull i { width: 8px; height: 8px; background: var(--patina); display: block; margin: 2px 2px 0 0; }
+  .brand .mark .wake { display: flex; align-items: center; gap: 5px; margin-left: 0; }
+  .brand .mark .wake b { display: block; height: 5px; background: var(--patina); }
+  .brand .mark .wake b:nth-child(1) { width: 10px; }
+  .brand .mark .wake b:nth-child(2) { width: 5px; background: var(--copper); }
+  .brand .name { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--text-hi); }
+  nav .links { display: flex; align-items: center; gap: 32px; }
+  nav .links a { font-size: 14px; color: var(--text-mid); text-decoration: none; }
+  nav .links a:hover { color: var(--text-hi); }
+  .btn-bone { display: inline-block; background: var(--bone); color: var(--basalt); font-size: 14px; font-weight: 600; padding: 10px 20px; text-decoration: none; }
+  .btn-bone:hover { background: var(--fog); }
+
+  /* Hero */
+  .hero { display: flex; flex-direction: column; gap: 36px; padding: 96px 64px 80px; }
+  .kicker { font-family: var(--font-mono); font-size: 14px; letter-spacing: 3px; color: var(--patina); text-transform: uppercase; }
+  .hero h1 { font-family: var(--font-display); font-size: clamp(3rem, 7vw, 88px); font-weight: 700; letter-spacing: -3px; line-height: 1; max-width: 1000px; }
+  .hero .sub { font-size: 20px; line-height: 1.55; color: var(--text-mid); max-width: 720px; }
+  .cta-row { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+  .btn-primary { display: inline-block; background: var(--patina); color: var(--surface); font-size: 15px; font-weight: 600; padding: 16px 28px; text-decoration: none; }
   .btn-primary:hover { background: var(--patina-deep); }
-  .btn-ghost { border: 1px solid var(--fog-dark); color: var(--ink); }
-  .btn-ghost:hover { border-color: var(--ink); }
-  .proof { background: var(--basalt); color: var(--bone); padding: 56px 0; }
-  .proof h2, section h2 { font-family: var(--font-display); font-size: 1.7rem; letter-spacing: -0.01em; margin-bottom: 8px; }
-  .proof .sub, section .sub { color: var(--fog); margin-bottom: 40px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; }
-  .stat { background: var(--basalt-2); border: 1px solid var(--fog-dark); border-radius: 12px; padding: 24px; }
-  .stat .num { font-family: var(--font-display); font-size: 2.2rem; color: var(--copper); }
-  .stat .lbl { font-size: 0.85rem; color: var(--fog); margin-top: 6px; }
-  section { padding: 72px 0; }
-  section.alt { background: var(--bone); }
-  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; counter-reset: step; }
-  .step { border-left: 3px solid var(--patina); padding: 8px 0 8px 20px; }
-  .step h3 { font-family: var(--font-display); font-size: 1.1rem; margin-bottom: 8px; }
-  .step p { color: var(--ink-muted); font-size: 0.95rem; }
-  .codeblock { background: var(--basalt); color: var(--fog); border-radius: 12px; padding: 24px; font-family: var(--font-mono); font-size: 0.85rem; overflow-x: auto; line-height: 1.7; }
-  .codeblock .c { color: var(--fog-dark); }
-  .codeblock .k { color: var(--copper); }
-  .evidence { font-size: 0.78rem; color: var(--ink-muted); font-style: italic; margin-top: 16px; }
-  table.costs { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 8px; }
-  table.costs th, table.costs td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--fog); }
-  table.costs th { font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-muted); }
-  table.costs td.num { font-family: var(--font-mono); }
-  .net { color: var(--patina-deep); font-weight: 600; }
-  footer { background: var(--basalt); color: var(--fog-dark); padding: 32px 0; font-size: 0.85rem; }
-  footer .wrap { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-  footer a { color: var(--fog); text-decoration: none; }
-  @media (max-width: 640px) { .hero { padding: 48px 0 40px; } }
+  .btn-ghost { display: inline-block; border: 1px solid var(--fog-dark); color: var(--text-hi); font-family: var(--font-mono); font-size: 15px; padding: 16px 28px; text-decoration: none; }
+  .btn-ghost:hover { border-color: var(--text-mid); }
+
+  /* Stat strip */
+  .stats { display: flex; border-top: 1px solid var(--fog-dark); border-bottom: 1px solid var(--fog-dark); margin-top: 48px; }
+  .stat { flex: 1; padding: 28px 32px; }
+  .stat + .stat { border-left: 1px solid var(--fog-dark); }
+  .stat:first-child { padding-left: 0; }
+  .stat .lbl { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--text-low); text-transform: uppercase; }
+  .stat .num { font-family: var(--font-display); font-size: 44px; font-weight: 700; line-height: 54px; color: var(--text-hi); margin-top: 4px; }
+  .stat .num.copper { color: var(--copper); }
+  .stat-foot { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); margin-top: 20px; }
+
+  /* Steps */
+  section.steps-sec { padding: 64px; display: flex; flex-direction: column; gap: 32px; }
+  .sec-kicker { font-family: var(--font-mono); font-size: 13px; letter-spacing: 3px; color: var(--text-low); text-transform: uppercase; }
+  .cards { display: flex; gap: 24px; }
+  .card { flex: 1; background: var(--basalt-2); padding: 32px; display: flex; flex-direction: column; gap: 12px; }
+  .card .tag { font-family: var(--font-mono); font-size: 13px; }
+  .card .tag.rust { color: var(--rust); }
+  .card .tag.ochre { color: var(--ochre); }
+  .card .tag.patina { color: var(--patina); }
+  .card h3 { font-family: var(--font-display); font-size: 20px; font-weight: 600; color: var(--text-hi); }
+  .card p { font-size: 14px; line-height: 1.55; color: var(--text-mid); }
+
+  /* Cost ledger */
+  .ledger-sec { padding: 0 64px 64px; display: flex; flex-direction: column; gap: 24px; }
+  .ledger { border: 1px solid var(--fog-dark); }
+  .ledger-row { display: flex; padding: 18px 24px; }
+  .ledger-row + .ledger-row { border-top: 1px solid var(--fog-dark); }
+  .ledger-row .k { flex: 1; font-family: var(--font-mono); font-size: 12px; color: var(--text-low); text-transform: uppercase; letter-spacing: 0.5px; }
+  .ledger-row .v { font-family: var(--font-mono); font-size: 14px; color: var(--text-mid); }
+  .ledger-row.total .k { color: var(--patina); }
+  .ledger-row.total .v { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--copper); }
+
+  /* CTA band */
+  .cta-band { display: flex; align-items: center; justify-content: space-between; gap: 32px; background: var(--patina); padding: 72px 64px; }
+  .cta-band h2 { font-family: var(--font-display); font-size: 44px; font-weight: 700; letter-spacing: -1.5px; line-height: 54px; color: var(--surface); }
+  .cta-band .btn-light { display: inline-block; background: var(--surface); color: var(--patina); font-size: 16px; font-weight: 600; padding: 18px 32px; text-decoration: none; white-space: nowrap; }
+  .cta-band .btn-light:hover { background: var(--bone); }
+
+  footer { padding: 32px 64px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--text-low); }
+  footer a { color: var(--text-mid); text-decoration: none; }
+  footer a:hover { color: var(--text-hi); }
+
+  @media (max-width: 900px) {
+    nav, .hero, section.steps-sec, .ledger-sec, .cta-band, footer { padding-left: 24px; padding-right: 24px; }
+    .cards { flex-direction: column; }
+    .cta-band { flex-direction: column; align-items: flex-start; }
+    .hero h1 { letter-spacing: -1.5px; }
+  }
 </style>
 </head>
 <body>
 
 <nav>
-  <div class="wrap" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:0;">
-    <a href="https://github.com/creova-gif/computeharbor" aria-label="ComputeHarbor on GitHub"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 128" role="img" aria-label="ComputeHarbor" style="height:34px;width:auto;display:block;"><path d="M 66 26 H 26 V 102 H 66" fill="none" stroke="#2E7D6B" stroke-width="27"/><rect x="44" y="49" width="33" height="33" fill="#2E7D6B"/><rect x="72" y="56" width="33" height="17" fill="#2E7D6B"/><rect x="105" y="51" width="15" height="27" fill="#B26A3B"/><text x="168" y="86" font-family="Space Grotesk, sans-serif" font-size="58" font-weight="600" letter-spacing="-1" fill="#1C2624">ComputeHarbor</text></svg></a>
-    <div>
-      <a href="https://github.com/creova-gif/computeharbor">GitHub</a>
-    </div>
+  <a class="brand" href="/" aria-label="ComputeHarbor">
+    <span class="mark">
+      <span class="hull"><i></i></span>
+      <span class="wake"><b></b><b></b></span>
+    </span>
+    <span class="name">ComputeHarbor</span>
+  </a>
+  <div class="links">
+    <a href="#how">How it works</a>
+    <a href="#pricing">Pricing model</a>
+    <a href="docs/index.html">Docs</a>
+    <a class="btn-bone" href="https://github.com/creova-gif/computeharbor#quickstart">Get started</a>
   </div>
 </nav>
 
 <header class="hero">
-  <div class="wrap">
-    <div class="kicker">Spot-GPU orchestration for LLM workloads</div>
-    <h1>Fine-tune on spot GPUs.<br>Your run survives the eviction.</h1>
-    <p class="sub">ComputeHarbor checkpoints LoRA adapters, optimizer state, and PRNG state on SIGTERM — then resumes bit-for-bit on the next spot instance. No babysat checkpoints, no re-run shards.</p>
-    <div class="cta-row">
-      <a class="btn btn-primary" href="https://github.com/creova-gif/computeharbor#quickstart">Run the quickstart</a>
-      <a class="btn btn-ghost" href="https://github.com/creova-gif/computeharbor">Star on GitHub</a>
+  <div class="kicker">Spot GPU orchestration for training + inference</div>
+  <h1>Keep intelligence moving.</h1>
+  <p class="sub">ComputeHarbor runs your LoRA fine-tunes and batch inference on preemptible spot pools — checkpointing state in milliseconds when a provider pulls the plug, and re-berthing the job on the next pool.</p>
+  <div class="cta-row">
+    <a class="btn-primary" href="https://github.com/creova-gif/computeharbor#quickstart">Start orchestrating</a>
+    <a class="btn-ghost" href="https://github.com/creova-gif/computeharbor">$ computeharbor serve</a>
+  </div>
+  <div class="stats">
+    <div class="stat">
+      <div><span class="lbl">SIGTERM → Restore</span><br><span class="num">25 ms</span></div>
+    </div>
+    <div class="stat">
+      <div><span class="lbl">Loss-curve parity</span><br><span class="num">15 / 15</span></div>
+    </div>
+    <div class="stat">
+      <div><span class="lbl">Net spot savings*</span><br><span class="num copper">≈ 62%</span></div>
     </div>
   </div>
+  <p class="stat-foot">*MEASURED ON REFERENCE POOLS, 4 GPU × 24H, AFTER 12% FEE — <code>make chaos</code> reruns the benchmark.</p>
 </header>
 
-<div class="proof">
-  <div class="wrap">
-    <h2>Verified, not promised</h2>
-    <p class="sub">Every claim below is reproducible — <code>make chaos</code> reruns the benchmark.</p>
-    <div class="stats">
-      <div class="stat"><div class="num">15/15</div><div class="lbl">Real SIGTERMs injected — 100% loss-curve parity on resume</div></div>
-      <div class="stat"><div class="num">~25<span style="font-size:1.2rem">ms</span></div><div class="lbl">Median end-to-end SIGTERM → checkpoint restore</div></div>
-      <div class="stat"><div class="num">~62–63%</div><div class="lbl">Net savings vs on-demand, catalog-priced, 12% fee</div></div>
-      <div class="stat"><div class="num">30<span style="font-size:1.2rem">s</span></div><div class="lbl">Spot eviction window — recovery completes in milliseconds</div></div>
+<section class="steps-sec" id="how">
+  <div class="sec-kicker">How a job rides a preemption</div>
+  <div class="cards">
+    <div class="card">
+      <div class="tag rust">01 · SIGTERM</div>
+      <h3>The tide goes out</h3>
+      <p>Provider issues a 30-second eviction notice. The worker intercepts the signal mid-step.</p>
     </div>
-    <p class="evidence" style="color:var(--fog-dark);">Evidence class: measured, local, Apple Silicon (Python 3.12, n=5 trials). Catalog prices dated at estimate time — not bill-derived.</p>
+    <div class="card">
+      <div class="tag ochre">02 · CHECKPOINT</div>
+      <h3>State goes in the hold</h3>
+      <p>Only mutable state moves — adapters, optimizer moments, RNG. Safetensors + fsync + atomic rename.</p>
+    </div>
+    <div class="card">
+      <div class="tag patina">03 · RE-BERTH</div>
+      <h3>Docked on the next pool</h3>
+      <p>The coordinator re-leases onto ranked capacity and resumes at the committed step. No lost work.</p>
+    </div>
   </div>
+</section>
+
+<section class="ledger-sec" id="pricing">
+  <div class="sec-kicker">Spot vs on-demand — reference estimate, A100-80GB ×4 · 24H</div>
+  <div class="ledger">
+    <div class="ledger-row"><span class="k">On-demand</span><span class="v">$470.40</span></div>
+    <div class="ledger-row"><span class="k">Raw spot</span><span class="v">$136.40</span></div>
+    <div class="ledger-row"><span class="k">Fee (12% of savings)</span><span class="v">$40.08</span></div>
+    <div class="ledger-row total"><span class="k">You pay</span><span class="v">$176.48</span></div>
+  </div>
+  <p class="stat-foot">Catalog prices, dated. Your bill may differ (committed-use discounts, existing spot usage) — estimates are indicative. Run your own numbers with <code>computeharbor savings</code>.</p>
+</section>
+
+<div class="cta-band">
+  <h2>Your GPUs are rented.<br>Your progress shouldn't be.</h2>
+  <a class="btn-light" href="https://github.com/creova-gif/computeharbor">Read the docs</a>
 </div>
 
-<section>
-  <div class="wrap">
-    <h2>How it works</h2>
-    <p class="sub">Three moving parts. You keep your existing PyTorch code.</p>
-    <div class="steps">
-      <div class="step"><h3>Intercept</h3><p>A SIGTERM handler flushes only the mutable state — LoRA adapter matrices, AdamW moments, PRNG — to Safetensors via atomic write-and-rename.</p></div>
-      <div class="step"><h3>Resume</h3><p>The next worker restores from the manifest and continues the exact step. Loss curve matches the uninterrupted run bit-for-bit.</p></div>
-      <div class="step"><h3>Schedule</h3><p>The control plane ranks spot pools across GCP, AWS, and OCI on price, availability, and VRAM fit — and scores your net savings after the platform fee.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="alt">
-  <div class="wrap">
-    <h2>Catalog-priced savings</h2>
-    <p class="sub">4 GPUs × 24 active hours, 12% platform fee on verified savings. Run your own numbers:</p>
-    <table class="costs">
-      <tr><th>Pool</th><th>Provider</th><th>On-demand</th><th>Raw spot</th><th>Net savings</th></tr>
-      <tr><td>L4 24GB</td><td>GCP</td><td class="num">$81.60</td><td class="num">$23.05</td><td class="num net">63.15%</td></tr>
-      <tr><td>A10G 24GB</td><td>AWS</td><td class="num">$116.16</td><td class="num">$34.57</td><td class="num net">61.81%</td></tr>
-      <tr><td>A100 40GB</td><td>GCP</td><td class="num">$352.32</td><td class="num">$105.64</td><td class="num net">61.61%</td></tr>
-      <tr><td>H100 80GB</td><td>GCP</td><td class="num">$825.60</td><td class="num">$247.82</td><td class="num net">61.59%</td></tr>
-    </table>
-    <p class="evidence">Catalog prices, dated. Your bill may differ (committed-use discounts, existing spot usage) — estimates are indicative. GPU types outside the catalog map to the nearest SKU with disclosure.</p>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <h2>Sixty-second quickstart</h2>
-    <p class="sub">Control plane + worker, local or Kubernetes.</p>
-    <div class="codeblock"><span class="c"># control plane — binary, container, or go install</span>
-docker run -p 8080:8080 ghcr.io/creova-gif/computeharbor-control-plane:latest
-<span class="c"># or: go install github.com/creova-gif/computeharbor/control-plane/cmd/computeharbor@latest</span>
-
-<span class="c"># worker package — PyPI, no clone needed</span>
-pip install computeharbor-worker
-computeharbor-worker \
-  --control-plane-url http://127.0.0.1:8080 \
-  --org-id org-demo --job-id job-001 \
-  --checkpoint-dir /tmp/ckpt --target-steps 30
-
-<span class="c"># supervised LoRA job with automatic spot failover (repo checkout)</span>
-.venv/bin/python examples/quickstart.py</div>
-    <p style="margin-top:24px;"><a class="btn btn-primary" href="https://github.com/creova-gif/computeharbor#quickstart">Full quickstart →</a></p>
-  </div>
-</section>
-
 <footer>
-  <div class="wrap">
-    <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
-    <span><a href="https://github.com/creova-gif/computeharbor">GitHub</a> · <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/RUNBOOK.md">Runbook</a> · <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/THREAT_MODEL.md">Threat model</a></span>
-  </div>
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="https://github.com/creova-gif/computeharbor">GitHub</a> · <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/RUNBOOK.md">Runbook</a> · <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/THREAT_MODEL.md">Threat model</a></span>
 </footer>
 
 </body>

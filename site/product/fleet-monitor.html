@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet monitor — ComputeHarbor</title>
+<meta name="description" content="ComputeHarbor fleet monitor: GPU pool occupancy, utilization history, per-pool health and Prometheus telemetry.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="product.css">
+<style>
+  .util-bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; border-bottom: 1px solid #3A4742; }
+  .util-bars i { width: 16px; flex-shrink: 0; display: block; }
+  .util-bars i.p { background: var(--ch-patina); }
+  .util-bars i.deep { background: var(--ch-patina-deep); }
+  .util-bars i.rust { background: var(--ch-rust); }
+  .pool-row { padding: 14px 0; border-bottom: 1px solid var(--ch-fog-dark); }
+  .pool-row:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+
+<header class="p-topbar">
+  <a class="p-brand" href="index.html" aria-label="ComputeHarbor product">
+    <span class="mark"><span class="hull"><i></i></span><span class="wake"><b></b><b></b></span></span>
+    <span class="name">ComputeHarbor</span>
+    <span class="crumb">/ FLEET</span>
+  </a>
+  <div class="right">
+    <span class="footnote" style="font-family:var(--ch-font-mono); font-size:11px; color:var(--ch-text-low);">PROMETHEUS /metrics · 5s</span>
+    <span class="p-mock-badge">CONCEPT UI</span>
+  </div>
+</header>
+
+<div class="p-shell">
+  <nav class="p-sidebar" aria-label="Product">
+    <div class="nav-label">CONSOLE</div>
+    <a href="dashboard.html">Workloads</a>
+    <a class="active" href="fleet-monitor.html">Fleet monitor</a>
+    <a href="report-template.html">Reports</a>
+    <div class="nav-label">SUBMIT</div>
+    <a href="job-config.html">Fine-tuning job</a>
+    <a href="batch-inference.html">Batch inference</a>
+    <div class="nav-label">OPERATIONS</div>
+    <a href="recovery.html">Recovery</a>
+    <a href="cli.html">CLI</a>
+    <div class="nav-foot">GET /metrics<br>GET /v1/fleet/rank<br>GET /v1/cost/rank</div>
+  </nav>
+
+  <main class="p-main">
+    <div class="p-pagehead">
+      <h1>Fleet monitor</h1>
+      <div class="meta"><span class="p-mock-badge ok">METRIC NAMES FROM pkg/server/metrics.go</span></div>
+    </div>
+
+    <div class="p-content">
+      <div style="display:flex; gap:24px; flex-wrap:wrap;">
+        <div class="panel" style="flex:1.4; min-width:340px;">
+          <div class="panel-head">
+            <span class="t">Pool occupancy — nvidia-a100-40gb · us-central1</span>
+            <span class="meta">gcp · 16 slots</span>
+          </div>
+          <div class="panel-body" style="padding:24px 28px;">
+            <div class="gpu-grid gpu-grid-big">
+              <span class="gpu-cell big occ"></span><span class="gpu-cell big occ"></span><span class="gpu-cell big occ"></span>
+              <span class="gpu-cell big free"></span><span class="gpu-cell big occ"></span><span class="gpu-cell big idle"></span>
+              <span class="gpu-cell big occ"></span><span class="gpu-cell big occ-warm"></span><span class="gpu-cell big occ"></span>
+              <span class="gpu-cell big free"></span><span class="gpu-cell big occ"></span><span class="gpu-cell big occ"></span>
+              <span class="gpu-cell big idle"></span><span class="gpu-cell big occ"></span><span class="gpu-cell big occ"></span>
+              <span class="gpu-cell big occ"></span>
+            </div>
+            <div class="t" style="font-family:var(--ch-font-mono); font-size:10px; letter-spacing:2px; color:var(--ch-text-low); margin:22px 0 10px;">UTILIZATION — LAST 60 MIN</div>
+            <div class="util-bars" role="img" aria-label="Utilization bars for the last hour; one dip marks a fleet-wide preemption wave">
+              <i class="p" style="height:70px"></i><i class="p" style="height:76px"></i><i class="p" style="height:82px"></i>
+              <i class="p" style="height:60px"></i><i class="p" style="height:88px"></i><i class="p" style="height:92px"></i>
+              <i class="rust" style="height:46px"></i><i class="p" style="height:78px"></i><i class="p" style="height:84px"></i>
+              <i class="p" style="height:90px"></i><i class="p" style="height:86px"></i><i class="deep" style="height:94px"></i>
+            </div>
+            <p class="footnote" style="margin-top:12px;">Dip = fleet-wide preemption wave, recovered in 31ms median (<code>last_recovery_dur_ms</code> on JobLease).</p>
+          </div>
+        </div>
+
+        <div style="flex:1; min-width:300px; display:flex; flex-direction:column; gap:24px;">
+          <div class="panel">
+            <div class="panel-head"><span class="t">Per-pool health</span><span class="meta">GET /v1/fleet/rank?min_vram=24</span></div>
+            <div class="panel-body" style="padding:8px 24px 16px;">
+              <div class="pool-row">
+                <div class="bar-label"><span class="mono" style="font-size:12px; color:var(--ch-text-hi)">a100-40gb · gcp us-central1</span><span style="color:var(--ch-patina)">75%</span></div>
+                <div class="bar"><i style="width:75%"></i></div>
+              </div>
+              <div class="pool-row">
+                <div class="bar-label"><span class="mono" style="font-size:12px; color:var(--ch-text-hi)">a10g-24gb · aws us-east-1</span><span style="color:var(--ch-patina)">58%</span></div>
+                <div class="bar"><i style="width:58%"></i></div>
+              </div>
+              <div class="pool-row">
+                <div class="bar-label"><span class="mono" style="font-size:12px; color:var(--ch-text-hi)">l4-24gb · gcp us-central1</span><span style="color:var(--ch-ochre)">91% — THIN</span></div>
+                <div class="bar"><i class="warn" style="width:91%"></i></div>
+              </div>
+              <div class="pool-row">
+                <div class="bar-label"><span class="mono" style="font-size:12px; color:var(--ch-text-hi)">h100-80gb · gcp us-central1</span><span style="color:var(--ch-patina)">34%</span></div>
+                <div class="bar"><i style="width:34%"></i></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><span class="t">Lease telemetry</span><span class="meta">GET /metrics</span></div>
+            <div class="panel-body" style="padding:16px 20px;">
+              <div class="events">
+                <div><span class="ev-hi">computeharbor_jobs_total</span>{status="RUNNING"} 6</div>
+                <div><span class="ev-hi">computeharbor_preemptions_total</span> 23</div>
+                <div><span class="ev-hi">computeharbor_checkpoints_total</span> 41</div>
+                <div><span class="ev-hi">computeharbor_max_recovery_duration_ms</span> 31</div>
+                <div><span class="ev-hi">computeharbor_draining</span> 0</div>
+              </div>
+              <p class="footnote" style="margin-top:12px;">Real exposition names from <code>pkg/server/metrics.go</code>. Values illustrative.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<footer class="p-footer">
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="index.html">Product surfaces</a> · <a href="../index.html">Home</a> · <a href="https://github.com/creova-gif/computeharbor">GitHub</a></span>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI reference — computeharbor — ComputeHarbor Docs</title>
+<meta name="description" content="ComputeHarbor CLI reference — computeharbor control-plane commands, serve flags, and the computeharbor-worker, -supervisor and -batch Python entrypoints.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bone: #F2EEE3; --surface: #FBFAF5; --basalt: #131917; --basalt-2: #1C2623;
+    --fog: #DDD9CB; --fog-dark: #2C3833;
+    --ink: #1C2624; --ink-muted: #5A6663; --ink-faint: #5A6663;
+    --patina: #2E7D6B; --patina-deep: #1F5A4C; --copper: #B26A3B;
+    --ochre: #C08A28; --rust: #B0492F; --slate: #4E7183;
+    --text-hi: #F2EEE3; --text-mid: #A8B4AE; --text-low: #8A9A93;
+    --font-display: "Space Grotesk", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: var(--font-body); background: var(--basalt); color: var(--text-hi); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+
+  /* Nav — identical to site/index.html */
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 28px 64px; border-bottom: 1px solid var(--fog-dark); }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand .mark { display: flex; align-items: center; }
+  .brand .mark .hull { width: 22px; height: 32px; border: 5px solid var(--patina); border-bottom-width: 5px; display: flex; justify-content: flex-end; align-items: flex-start; box-sizing: border-box; }
+  .brand .mark .hull i { width: 8px; height: 8px; background: var(--patina); display: block; margin: 2px 2px 0 0; }
+  .brand .mark .wake { display: flex; align-items: center; gap: 5px; margin-left: 0; }
+  .brand .mark .wake b { display: block; height: 5px; background: var(--patina); }
+  .brand .mark .wake b:nth-child(1) { width: 10px; }
+  .brand .mark .wake b:nth-child(2) { width: 5px; background: var(--copper); }
+  .brand .name { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--text-hi); }
+  .brand .ver { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); border: 1px solid var(--fog-dark); padding: 3px 8px; margin-left: 4px; }
+  nav .links { display: flex; align-items: center; gap: 32px; }
+  nav .links a { font-size: 14px; color: var(--text-mid); text-decoration: none; }
+  nav .links a:hover { color: var(--text-hi); }
+  nav .links a.active { color: var(--patina); font-weight: 600; }
+  .btn-bone { display: inline-block; background: var(--bone); color: var(--basalt); font-size: 14px; font-weight: 600; padding: 10px 20px; text-decoration: none; }
+  .btn-bone:hover { background: var(--fog); }
+
+  /* Docs layout */
+  .docs-shell { display: flex; border-bottom: 1px solid var(--fog-dark); }
+  .side { width: 240px; flex-shrink: 0; border-right: 1px solid var(--fog-dark); padding: 20px 0; display: flex; flex-direction: column; }
+  .side .grp { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; color: var(--text-low); padding: 0 20px 10px; text-transform: uppercase; }
+  .side a { display: block; font-size: 12.5px; color: var(--text-mid); text-decoration: none; padding: 6px 20px; border-left: 3px solid transparent; }
+  .side a:hover { color: var(--text-hi); }
+  .side a.active { background: var(--basalt); color: var(--text-hi); font-weight: 600; border-left-color: var(--patina); }
+  .side .sep { border-top: 1px solid var(--fog-dark); margin: 8px 20px; padding-top: 12px; }
+
+  .content { flex: 1; padding: 32px 40px 48px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .crumb { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); letter-spacing: 1px; }
+  .pagehead h1 { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 30px; color: var(--text-hi); }
+  .pagehead .desc { font-size: 13px; color: var(--text-mid); margin-top: 4px; }
+
+  h2.cmd-title { font-family: var(--font-mono); font-size: 15px; font-weight: 500; color: var(--text-hi); margin-top: 8px; }
+  .cmd-desc { font-size: 13px; color: var(--text-mid); }
+
+  /* Command block with copy affordance */
+  .cmdbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--basalt-2); border: 1px solid var(--fog-dark); border-radius: 6px; padding: 14px 16px; }
+  .cmdbar .cmd { font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--text-hi); overflow-x: auto; white-space: nowrap; }
+  .copy { flex-shrink: 0; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-mid); background: transparent; border: 1px solid var(--slate); border-radius: 4px; padding: 3px 8px; cursor: pointer; min-height: 24px; }
+  .copy:hover { color: var(--text-hi); border-color: var(--text-mid); }
+  .copy:focus-visible { outline: 2px solid var(--patina); outline-offset: 2px; }
+  .copy.copied { color: var(--patina); border-color: var(--patina); }
+
+  .codeblock { background: var(--basalt-2); border: 1px solid var(--fog-dark); padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; }
+  .codeblock .c { font-family: var(--font-mono); font-size: 12.5px; line-height: 20px; color: var(--text-hi); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .codeblock .c.dim { color: var(--text-low); }
+  .codeblock .c.ok { color: var(--patina); }
+
+  /* Flag tables */
+  .flags { display: flex; flex-direction: column; border-top: 1px solid var(--fog-dark); }
+  .flagrow { display: flex; align-items: baseline; gap: 0; padding: 10px 0; border-bottom: 1px solid var(--fog-dark); flex-wrap: wrap; }
+  .flagrow .f { flex: 0 0 220px; font-family: var(--font-mono); font-size: 12px; color: var(--text-hi); }
+  .flagrow .d { flex: 0 0 120px; font-family: var(--font-mono); font-size: 11px; color: var(--text-mid); }
+  .flagrow .desc { flex: 1; min-width: 200px; font-size: 12.5px; color: var(--text-mid); }
+  .flagrow.head { padding: 8px 0; }
+  .flagrow.head .f, .flagrow.head .d, .flagrow.head .desc { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); letter-spacing: 1px; text-transform: uppercase; }
+  .flagrow.head .desc { font-family: var(--font-mono); }
+
+  .note { border: 1px solid var(--fog-dark); border-left: 3px solid var(--ochre); border-radius: 4px; background: var(--basalt-2); padding: 12px 16px; font-size: 12px; line-height: 16px; color: var(--text-mid); }
+  .note strong { color: var(--text-hi); }
+  .note code, .cmd-desc code, .lede code { font-family: var(--font-mono); font-size: 0.92em; color: var(--text-hi); }
+
+  .sec-gap { margin-top: 16px; padding-top: 24px; border-top: 1px solid var(--fog-dark); display: flex; flex-direction: column; gap: 12px; }
+  .kicker { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--copper); text-transform: uppercase; }
+
+  footer { padding: 32px 64px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--text-low); }
+  footer a { color: var(--text-mid); text-decoration: none; }
+  footer a:hover { color: var(--text-hi); }
+
+  @media (max-width: 900px) {
+    nav, footer { padding-left: 24px; padding-right: 24px; }
+    .docs-shell { flex-direction: column; }
+    .side { width: auto; border-right: none; border-bottom: 1px solid var(--fog-dark); flex-direction: row; flex-wrap: wrap; padding: 12px 24px; gap: 2px 4px; }
+    .side .grp { width: 100%; padding: 8px 0 2px; }
+    .side a { padding: 6px 12px; border-left: none; }
+    .side a.active { border-left: none; box-shadow: inset 3px 0 0 var(--patina); }
+    .side .sep { display: none; }
+    .content { padding: 28px 24px 40px; }
+    .flagrow .f { flex-basis: 160px; }
+    .flagrow .d { flex-basis: 90px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="brand" href="../index.html" aria-label="ComputeHarbor — home">
+    <span class="mark">
+      <span class="hull"><i></i></span>
+      <span class="wake"><b></b><b></b></span>
+    </span>
+    <span class="name">ComputeHarbor</span>
+    <span class="ver">v0.2.4</span>
+  </a>
+  <div class="links">
+    <a href="../index.html#how">How it works</a>
+    <a href="../index.html#pricing">Pricing model</a>
+    <a href="index.html">Docs</a>
+    <a class="btn-bone" href="https://github.com/creova-gif/computeharbor">GitHub</a>
+  </div>
+</nav>
+
+<div class="docs-shell">
+  <aside class="side" aria-label="CLI documentation">
+    <div class="grp">Docs / CLI</div>
+    <a href="#computeharbor" class="active" aria-current="true">computeharbor</a>
+    <a href="#worker">computeharbor-worker</a>
+    <a href="#supervisor">computeharbor-supervisor</a>
+    <a href="#batch">computeharbor-batch</a>
+    <div class="sep">
+      <div class="grp">Reference</div>
+      <span style="display:block; font-size:12.5px; color:var(--text-low); padding:6px 20px;">Configuration</span>
+      <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/openapi.yaml">API Reference ↗</a>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="crumb">docs / cli / computeharbor</div>
+    <div class="pagehead">
+      <h1>computeharbor</h1>
+      <p class="desc">Control-plane CLI. Estimates spot-vs-on-demand cost, ranks fleet placements, queries job leases, reports billing, and starts the HTTP control plane. Flags below match the shipped <code>v0.2.4</code> binaries.</p>
+    </div>
+
+    <!-- Root: cost estimate / pool ranking -->
+    <div class="cmdbar">
+      <span class="cmd">computeharbor -gpu nvidia-a100-80gb -count 4 -hours 24 -preemptions 3 -recovery-sec 12</span>
+      <button class="copy" type="button" data-target="cmd-estimate">copy</button>
+    </div>
+    <div hidden><span id="cmd-estimate">computeharbor -gpu nvidia-a100-80gb -count 4 -hours 24 -preemptions 3 -recovery-sec 12</span></div>
+
+    <h2 class="cmd-title">cost estimate <span style="color:var(--text-low); font-weight:400;">(default — no subcommand)</span></h2>
+    <p class="cmd-desc">Prints a JSON cost model for one pool: on-demand vs raw spot, preemption recovery overhead, platform fee, and net savings.</p>
+    <div class="flags" role="table" aria-label="computeharbor cost estimate flags">
+      <div class="flagrow head" role="row"><span class="f" role="columnheader">Flag</span><span class="d" role="columnheader">Default</span><span class="desc" role="columnheader">Description</span></div>
+      <div class="flagrow" role="row"><span class="f" role="cell">-gpu</span><span class="d" role="cell">nvidia-l4-24gb</span><span class="desc" role="cell">GPU pool identifier from the spot pricing catalog (e.g. nvidia-t4-16gb, nvidia-a10g-24gb, nvidia-a100-80gb, nvidia-h100-80gb, nvidia-h200-141gb).</span></div>
+      <div class="flagrow" role="row"><span class="f" role="cell">-count</span><span class="d" role="cell">4</span><span class="desc" role="cell">Number of GPUs in the pool.</span></div>
+      <div class="flagrow" role="row"><span class="f" role="cell">-hours</span><span class="d" role="cell">10.0</span><span class="desc" role="cell">Active training hours.</span></div>
+      <div class="flagrow" role="row"><span class="f" role="cell">-preemptions</span><span class="d" role="cell">3</span><span class="desc" role="cell">Expected spot preemptions over the run.</span></div>
+      <div class="flagrow" role="row"><span class="f" role="cell">-recovery-sec</span><span class="d" role="cell">12.0</span><span class="desc" role="cell">Checkpoint and reschedule time in seconds, charged per preemption.</span></div>
+      <div class="flagrow" role="row"><span class="f" role="cell">-fee</span><span class="d" role="cell">0.12</span><span class="desc" role="cell">Platform savings fee fraction (12% of gross savings).</span></div>
+      <div class="flagrow" role="row"><span class="f" role="cell">-rank-vram</span><span class="d" role="cell">0</span><span class="desc" role="cell">If &gt; 0, rank all spot pools meeting this minimum VRAM in GB instead of estimating a single pool.</span></div>
+    </div>
+
+    <div class="sec-gap">
+      <div class="kicker">Subcommand · serve</div>
+      <h2 class="cmd-title" id="serve">computeharbor serve</h2>
+      <p class="cmd-desc">Starts the HTTP control plane: job leases, heartbeats, checkpoint commits, scheduling, billing summaries, Prometheus <code>/metrics</code>, the <code>/ui</code> console, signed lifecycle webhooks, and a stale-lease reaper.</p>
+      <div class="cmdbar">
+        <span class="cmd">computeharbor serve -addr :8080 -state-file /tmp/computeharbor-state.json -lease-ttl 30s</span>
+        <button class="copy" type="button" data-target="cmd-serve">copy</button>
+      </div>
+      <div hidden><span id="cmd-serve">computeharbor serve -addr :8080 -state-file /tmp/computeharbor-state.json -lease-ttl 30s</span></div>
+      <div class="flags" role="table" aria-label="computeharbor serve flags">
+        <div class="flagrow head" role="row"><span class="f" role="columnheader">Flag</span><span class="d" role="columnheader">Default</span><span class="desc" role="columnheader">Description</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-addr</span><span class="d" role="cell">:8080</span><span class="desc" role="cell">HTTP listen address.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-reap-interval</span><span class="d" role="cell">5s</span><span class="desc" role="cell">Background stale-lease reaper cadence.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-lease-ttl</span><span class="d" role="cell">30s</span><span class="desc" role="cell">Worker heartbeat TTL before a lease is treated as preempted.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-state-file</span><span class="d" role="cell">—</span><span class="desc" role="cell">Optional path for atomic coordinator JSON snapshot persistence across restarts.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-snapshot-interval</span><span class="d" role="cell">5s</span><span class="desc" role="cell">Background snapshot cadence when <code>-state-file</code> is set.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-rate-limit-rps</span><span class="d" role="cell">0</span><span class="desc" role="cell">Per-org token-bucket rate limit in requests/second; ≤ 0 disables.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-rate-limit-burst</span><span class="d" role="cell">20</span><span class="desc" role="cell">Per-org rate-limit burst size.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-log-json</span><span class="d" role="cell">true</span><span class="desc" role="cell">Emit structured JSON HTTP request logs via slog to stderr.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-webhook-url</span><span class="d" role="cell">—</span><span class="desc" role="cell">Optional HTTP endpoint for signed lifecycle webhook events.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-webhook-secret</span><span class="d" role="cell">—</span><span class="desc" role="cell">HMAC-SHA256 secret used to sign webhook payloads.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-api-key</span><span class="d" role="cell">$COMPUTEHARBOR_API_KEY</span><span class="desc" role="cell">Optional Bearer API key for HTTP authentication.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-org-api-keys</span><span class="d" role="cell">$COMPUTEHARBOR_ORG_API_KEYS</span><span class="desc" role="cell">Comma-separated <code>org=token</code> pairs binding Bearer tokens to X-Org-ID tenants.</span></div>
+      </div>
+    </div>
+
+    <div class="sec-gap">
+      <div class="kicker">Subcommand · status</div>
+      <h2 class="cmd-title">computeharbor status</h2>
+      <p class="cmd-desc">Queries <code>GET /v1/jobs</code> (or a single job) and prints the JSON lease state. Requires <code>-org</code>.</p>
+      <div class="cmdbar">
+        <span class="cmd">computeharbor status -org org-demo -job job-001</span>
+        <button class="copy" type="button" data-target="cmd-status">copy</button>
+      </div>
+      <div hidden><span id="cmd-status">computeharbor status -org org-demo -job job-001</span></div>
+      <div class="flags" role="table" aria-label="computeharbor status flags">
+        <div class="flagrow head" role="row"><span class="f" role="columnheader">Flag</span><span class="d" role="columnheader">Default</span><span class="desc" role="columnheader">Description</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-url</span><span class="d" role="cell">http://127.0.0.1:8080</span><span class="desc" role="cell">Control plane base URL.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-org</span><span class="d" role="cell">required</span><span class="desc" role="cell">Organization ID, sent as the X-Org-ID header.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-job</span><span class="d" role="cell">—</span><span class="desc" role="cell">Optional job ID to inspect a single lease.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-api-key</span><span class="d" role="cell">$COMPUTEHARBOR_API_KEY</span><span class="desc" role="cell">Optional Bearer API key.</span></div>
+      </div>
+    </div>
+
+    <div class="sec-gap">
+      <div class="kicker">Subcommand · savings</div>
+      <h2 class="cmd-title">computeharbor savings</h2>
+      <p class="cmd-desc">Ranks multi-region spot fleet placements via <code>GET /v1/fleet/rank</code>. No org header needed.</p>
+      <div class="cmdbar">
+        <span class="cmd">computeharbor savings -min-vram 80 -provider aws -min-availability 0.95</span>
+        <button class="copy" type="button" data-target="cmd-savings">copy</button>
+      </div>
+      <div hidden><span id="cmd-savings">computeharbor savings -min-vram 80 -provider aws -min-availability 0.95</span></div>
+      <div class="flags" role="table" aria-label="computeharbor savings flags">
+        <div class="flagrow head" role="row"><span class="f" role="columnheader">Flag</span><span class="d" role="columnheader">Default</span><span class="desc" role="columnheader">Description</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-url</span><span class="d" role="cell">http://127.0.0.1:8080</span><span class="desc" role="cell">Control plane base URL.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-min-vram</span><span class="d" role="cell">24</span><span class="desc" role="cell">Minimum GPU VRAM in GB.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-provider</span><span class="d" role="cell">—</span><span class="desc" role="cell">Optional cloud provider filter (e.g. aws, gcp).</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-min-availability</span><span class="d" role="cell">0.0</span><span class="desc" role="cell">Minimum fleet availability score.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-api-key</span><span class="d" role="cell">$COMPUTEHARBOR_API_KEY</span><span class="desc" role="cell">Optional Bearer API key.</span></div>
+      </div>
+      <div class="note"><strong>Note:</strong> <code>computeharbor savings</code> and the cost estimate print a <em>modelled estimate</em> — not a billing quote.</div>
+    </div>
+
+    <div class="sec-gap">
+      <div class="kicker">Subcommand · billing</div>
+      <h2 class="cmd-title">computeharbor billing</h2>
+      <p class="cmd-desc">Prints the org-scoped billing summary from <code>GET /v1/billing/summary</code>. Requires <code>-org</code>.</p>
+      <div class="cmdbar">
+        <span class="cmd">computeharbor billing -org org-demo -fee 0.12</span>
+        <button class="copy" type="button" data-target="cmd-billing">copy</button>
+      </div>
+      <div hidden><span id="cmd-billing">computeharbor billing -org org-demo -fee 0.12</span></div>
+      <div class="flags" role="table" aria-label="computeharbor billing flags">
+        <div class="flagrow head" role="row"><span class="f" role="columnheader">Flag</span><span class="d" role="columnheader">Default</span><span class="desc" role="columnheader">Description</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-url</span><span class="d" role="cell">http://127.0.0.1:8080</span><span class="desc" role="cell">Control plane base URL.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-org</span><span class="d" role="cell">required</span><span class="desc" role="cell">Organization ID, sent as the X-Org-ID header.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-fee</span><span class="d" role="cell">0.12</span><span class="desc" role="cell">Platform savings fee fraction applied to the summary.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">-api-key</span><span class="d" role="cell">$COMPUTEHARBOR_API_KEY</span><span class="desc" role="cell">Optional Bearer API key.</span></div>
+      </div>
+    </div>
+
+    <div class="sec-gap" id="worker">
+      <div class="kicker">Python entrypoints · pip install computeharbor-worker</div>
+      <h2 class="cmd-title">computeharbor-worker</h2>
+      <p class="cmd-desc">Worker daemon (<code>computeharbor_worker.daemon</code>): assigns a lease, streams heartbeats, runs LoRA training with SIGTERM checkpoint interception, and commits checkpoints back to the control plane.</p>
+      <div class="codeblock" role="group" aria-label="computeharbor-worker example">
+        <div class="c">computeharbor-worker \</div>
+        <div class="c">  --control-plane-url http://127.0.0.1:8080 \</div>
+        <div class="c">  --org-id org-demo \</div>
+        <div class="c">  --job-id job-001 \</div>
+        <div class="c">  --worker-node-id worker-gpu-1 \</div>
+        <div class="c">  --checkpoint-dir /tmp/computeharbor-ckpt \</div>
+        <div class="c">  --target-steps 30 \</div>
+        <div class="c">  --heartbeat-interval-sec 0.5</div>
+      </div>
+      <div class="flags" role="table" aria-label="computeharbor-worker flags">
+        <div class="flagrow head" role="row"><span class="f" role="columnheader">Flag</span><span class="d" role="columnheader">Default</span><span class="desc" role="columnheader">Description</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--control-plane-url</span><span class="d" role="cell">required</span><span class="desc" role="cell">Control plane base URL.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--org-id</span><span class="d" role="cell">required</span><span class="desc" role="cell">Organization ID.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--job-id</span><span class="d" role="cell">required</span><span class="desc" role="cell">Job lease to run.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--worker-node-id</span><span class="d" role="cell">required</span><span class="desc" role="cell">Unique worker node identifier.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--checkpoint-dir</span><span class="d" role="cell">required</span><span class="desc" role="cell">Local directory for Safetensors checkpoints and manifests.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--target-steps</span><span class="d" role="cell">30</span><span class="desc" role="cell">Training steps to run.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--heartbeat-interval-sec</span><span class="d" role="cell">0.5</span><span class="desc" role="cell">Lease heartbeat cadence.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--step-delay-sec</span><span class="d" role="cell">0.0</span><span class="desc" role="cell">Artificial delay per step (benchmarks/chaos tests).</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--ready-file</span><span class="d" role="cell">—</span><span class="desc" role="cell">Write this file once training is ready (orchestration handshake).</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--summary-out</span><span class="d" role="cell">—</span><span class="desc" role="cell">Write a JSON run summary to this path.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--remote-store-dir</span><span class="d" role="cell">—</span><span class="desc" role="cell">Optional object-store mirror for checkpoints.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--metadata-provider</span><span class="d" role="cell">—</span><span class="desc" role="cell"><code>gcp</code> or <code>aws</code>: poll cloud preemption metadata and trigger SIGTERM handling.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--metadata-url</span><span class="d" role="cell">—</span><span class="desc" role="cell">Override URL for the metadata endpoint.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--metadata-poll-sec</span><span class="d" role="cell">0.5</span><span class="desc" role="cell">Metadata polling cadence.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--max-checkpoints</span><span class="d" role="cell">5</span><span class="desc" role="cell">Retained local checkpoint pairs; 0 for unlimited.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--api-key</span><span class="d" role="cell">—</span><span class="desc" role="cell">Bearer token for authenticated control planes.</span></div>
+      </div>
+
+      <h2 class="cmd-title" id="supervisor" style="margin-top:8px;">computeharbor-supervisor</h2>
+      <p class="cmd-desc">Failover supervisor (<code>computeharbor_worker.supervisor</code>): submits a job and supervises multi-attempt spot failover across preemptions up to <code>--max-preemptions</code>.</p>
+      <div class="codeblock" role="group" aria-label="computeharbor-supervisor example">
+        <div class="c">computeharbor-supervisor \</div>
+        <div class="c">  --control-plane-url http://127.0.0.1:8080 \</div>
+        <div class="c">  --org-id org-demo --job-id job-001 --gpu nvidia-l4-24gb \</div>
+        <div class="c">  --checkpoint-dir /tmp/computeharbor-ckpt \</div>
+        <div class="c">  --target-steps 30 --max-preemptions 3</div>
+      </div>
+      <div class="flags" role="table" aria-label="computeharbor-supervisor flags">
+        <div class="flagrow head" role="row"><span class="f" role="columnheader">Flag</span><span class="d" role="columnheader">Default</span><span class="desc" role="columnheader">Description</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--control-plane-url</span><span class="d" role="cell">required</span><span class="desc" role="cell">Control plane base URL.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--org-id</span><span class="d" role="cell">required</span><span class="desc" role="cell">Organization ID.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--job-id</span><span class="d" role="cell">required</span><span class="desc" role="cell">Job lease to supervise.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--gpu</span><span class="d" role="cell">nvidia-l4-24gb</span><span class="desc" role="cell">GPU pool identifier for cost ranking.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--checkpoint-dir</span><span class="d" role="cell">required</span><span class="desc" role="cell">Checkpoint directory shared across attempts.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--target-steps</span><span class="d" role="cell">30</span><span class="desc" role="cell">Training steps to complete.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--max-preemptions</span><span class="d" role="cell">3</span><span class="desc" role="cell">Maximum preemption-driven re-berths before giving up.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--worker-prefix</span><span class="d" role="cell">worker</span><span class="desc" role="cell">Prefix for generated worker node IDs.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--heartbeat-interval-sec</span><span class="d" role="cell">0.5</span><span class="desc" role="cell">Lease heartbeat cadence.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--step-delay-sec</span><span class="d" role="cell">0.0</span><span class="desc" role="cell">Artificial per-step delay.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--remote-store-dir</span><span class="d" role="cell">—</span><span class="desc" role="cell">Optional object-store mirror.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--summary-out</span><span class="d" role="cell">—</span><span class="desc" role="cell">Write a JSON run summary to this path.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--api-key</span><span class="d" role="cell">—</span><span class="desc" role="cell">Bearer token for authenticated control planes.</span></div>
+      </div>
+
+      <h2 class="cmd-title" id="batch" style="margin-top:8px;">computeharbor-batch</h2>
+      <p class="cmd-desc">Deterministic batch inference (<code>computeharbor_worker.batch_inference</code>) with atomic SIGTERM cursor recovery — resume mid-run without reprocessing completed prompts.</p>
+      <div class="codeblock" role="group" aria-label="computeharbor-batch example">
+        <div class="c">computeharbor-batch \</div>
+        <div class="c">  --job-id job-batch-001 \</div>
+        <div class="c">  --checkpoint-dir /tmp/computeharbor-batch \</div>
+        <div class="c">  --prompts-file prompts.txt --num-prompts 50 --seed 42 \</div>
+        <div class="c">  --batch-size 8 --spot-hourly-usd 0.24</div>
+      </div>
+      <div class="flags" role="table" aria-label="computeharbor-batch flags">
+        <div class="flagrow head" role="row"><span class="f" role="columnheader">Flag</span><span class="d" role="columnheader">Default</span><span class="desc" role="columnheader">Description</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--job-id</span><span class="d" role="cell">required</span><span class="desc" role="cell">Job identifier for the inference run.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--checkpoint-dir</span><span class="d" role="cell">required</span><span class="desc" role="cell">Directory for the atomic cursor checkpoint.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--prompts-file</span><span class="d" role="cell">—</span><span class="desc" role="cell">File of prompts, one per line. Generated deterministically when omitted.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--num-prompts</span><span class="d" role="cell">50</span><span class="desc" role="cell">Number of prompts to process.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--seed</span><span class="d" role="cell">42</span><span class="desc" role="cell">Determinism seed.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--batch-size</span><span class="d" role="cell">8</span><span class="desc" role="cell">Prompts per batch.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--spot-hourly-usd</span><span class="d" role="cell">0.24</span><span class="desc" role="cell">Assumed spot hourly rate, used for cost reporting.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--record-delay-sec</span><span class="d" role="cell">0.0</span><span class="desc" role="cell">Artificial delay per record.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--ready-file</span><span class="d" role="cell">—</span><span class="desc" role="cell">Write this file once inference is ready.</span></div>
+        <div class="flagrow" role="row"><span class="f" role="cell">--manifest-out</span><span class="d" role="cell">—</span><span class="desc" role="cell">Write the output manifest to this path.</span></div>
+      </div>
+    </div>
+
+    <p class="cmd-desc" style="margin-top:4px;">Full request/response schemas live in the <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/openapi.yaml" style="color:var(--patina);">OpenAPI spec</a>. Flags marked <code>required</code> are enforced by the CLI at parse time.</p>
+  </main>
+</div>
+
+<footer>
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="../index.html">Home</a> · <a href="index.html">Docs</a> · <a href="https://github.com/creova-gif/computeharbor">GitHub</a></span>
+</footer>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var target = document.getElementById(btn.getAttribute('data-target'));
+      if (!target) return;
+      var text = target.textContent;
+      function done() {
+        btn.textContent = 'copied';
+        btn.classList.add('copied');
+        setTimeout(function () { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+  });
+</script>
+
+</body>
+</html>

@@ -2,7 +2,7 @@ package server
 
 import "net/http"
 
-const uiContentSecurityPolicy = "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+const uiContentSecurityPolicy = "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'"
 
 // SecurityHeadersMiddleware adds defensive HTTP security headers to every
 // response, and sets a Content-Security-Policy on the /ui console route.

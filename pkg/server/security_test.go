@@ -48,7 +48,7 @@ func TestSecurityHeadersMiddleware(t *testing.T) {
 			gotCSP := rec.Header().Get("Content-Security-Policy")
 			wantCSP := ""
 			if tc.wantCSP {
-				wantCSP = "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+				wantCSP = "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'"
 			}
 			if gotCSP != wantCSP {
 				t.Errorf("Content-Security-Policy = %q, want %q", gotCSP, wantCSP)

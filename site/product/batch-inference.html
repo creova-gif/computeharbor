@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batch inference — ComputeHarbor</title>
+<meta name="description" content="ComputeHarbor batch inference workload: resumable prompt cursor with atomic SIGTERM recovery.">
+<link rel="icon" type="image/png" sizes="32x32" href="https://raw.githubusercontent.com/creova-gif/computeharbor/main/docs/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="product.css">
+<style>
+  .kv-row .k { min-width: 180px; }
+  .cursor-bar { display: flex; gap: 4px; }
+  .cursor-bar i { height: 44px; flex: 1; display: block; }
+  .cursor-bar i.done { background: var(--ch-patina); }
+  .cursor-bar i.preempted { background: var(--ch-rust); }
+  .cursor-bar i.now { border: 2px solid var(--ch-patina); }
+  .cursor-bar i.todo { background: var(--ch-basalt-2); border: 1px solid var(--ch-fog-dark); }
+  .manifest { background: #0D1210; border: 1px solid var(--ch-fog-dark); padding: 18px 20px; font-family: var(--ch-font-mono); font-size: 11.5px; line-height: 170%; color: var(--ch-text-mid); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+
+<header class="p-topbar">
+  <a class="p-brand" href="index.html" aria-label="ComputeHarbor product">
+    <span class="mark"><span class="hull"><i></i></span><span class="wake"><b></b><b></b></span></span>
+    <span class="name">ComputeHarbor</span>
+    <span class="crumb">/ BATCH INFERENCE</span>
+  </a>
+  <div class="right">
+    <span class="p-mock-badge">CONCEPT UI</span>
+    <span class="p-org">ORG: org-demo</span>
+  </div>
+</header>
+
+<div class="p-shell">
+  <nav class="p-sidebar" aria-label="Product">
+    <div class="nav-label">CONSOLE</div>
+    <a href="dashboard.html">Workloads</a>
+    <a href="fleet-monitor.html">Fleet monitor</a>
+    <a href="report-template.html">Reports</a>
+    <div class="nav-label">SUBMIT</div>
+    <a href="job-config.html">Fine-tuning job</a>
+    <a class="active" href="batch-inference.html">Batch inference</a>
+    <div class="nav-label">OPERATIONS</div>
+    <a href="recovery.html">Recovery</a>
+    <a href="cli.html">CLI</a>
+    <div class="nav-foot">computeharbor-batch<br>--manifest-out batch_cursor.manifest.json</div>
+  </nav>
+
+  <main class="p-main">
+    <div class="p-pagehead">
+      <h1>Batch inference · job-batch-014</h1>
+      <div class="meta">
+        <span class="chip running">RUNNING</span>
+        <span class="p-mock-badge">ILLUSTRATIVE DATA</span>
+      </div>
+    </div>
+
+    <div class="p-content">
+      <div style="display:flex; gap:24px; flex-wrap:wrap;">
+        <div class="panel" style="flex:1; min-width:320px;">
+          <div class="panel-head"><span class="t">Run config</span><span class="meta">computeharbor-batch flags</span></div>
+          <div class="kv">
+            <div class="kv-row"><span class="k">--job-id</span><span class="v hi">job-batch-014</span></div>
+            <div class="kv-row"><span class="k">--prompts-file</span><span class="v">embed-corpus.jsonl</span></div>
+            <div class="kv-row"><span class="k">--num-prompts</span><span class="v">12000</span></div>
+            <div class="kv-row"><span class="k">--batch-size</span><span class="v">64</span></div>
+            <div class="kv-row"><span class="k">--seed</span><span class="v">42 (deterministic)</span></div>
+            <div class="kv-row"><span class="k">--spot-hourly-usd</span><span class="v">0.24 (l4-24gb gcp)</span></div>
+            <div class="kv-row"><span class="k">--checkpoint-dir</span><span class="v">/var/lib/ch/batch-014</span></div>
+            <div class="kv-row"><span class="k">Cursor strategy</span><span class="v" style="color:var(--ch-patina)">atomic SIGTERM cursor</span></div>
+          </div>
+          <div style="padding:18px 20px; border-top:1px solid var(--ch-fog-dark); background:#0D1210;">
+            <div class="lbl" style="font-family:var(--ch-font-mono); font-size:10px; letter-spacing:1px; color:var(--ch-text-low); margin-bottom:8px;">MANIFEST OUT — batch_cursor.manifest.json</div>
+            <div style="font-family:var(--ch-font-mono); font-size:12px; color:var(--ch-text-hi);">s3://mirror/batch-014/manifest.json</div>
+          </div>
+        </div>
+
+        <div style="flex:1.5; min-width:340px; display:flex; flex-direction:column; gap:24px;">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="t">Cursor — 7,812 / 12,000 prompts</span>
+              <span class="meta" style="font-family:var(--ch-font-display); font-size:20px; font-weight:700; color:var(--ch-text-hi);">65%</span>
+            </div>
+            <div class="panel-body" style="padding:20px;">
+              <div class="cursor-bar" role="img" aria-label="Prompt cursor: 15 chunks, 2 preempted, currently on chunk 11">
+                <i class="done"></i><i class="done"></i><i class="done"></i><i class="preempted"></i><i class="done"></i>
+                <i class="done"></i><i class="done"></i><i class="preempted"></i><i class="done"></i><i class="done"></i>
+                <i class="now"></i><i class="todo"></i><i class="todo"></i><i class="todo"></i><i class="todo"></i>
+              </div>
+              <div style="display:flex; justify-content:space-between; margin-top:12px;">
+                <span class="footnote" style="color:var(--ch-rust)">■ 2 PREEMPTIONS — ZERO REWORK</span>
+                <span class="footnote">CURSOR @ CHUNK 11/15</span>
+              </div>
+              <p class="footnote" style="margin-top:10px;">Each bar is one resumable cursor chunk. <span style="color:var(--ch-rust)">Rust</span> marks a chunk boundary where SIGTERM landed; the atomic cursor commit means no records re-run after resume (<code>worker/src/computeharbor_worker/batch_inference.py</code>).</p>
+            </div>
+          </div>
+
+          <div class="stat-cards">
+            <div class="stat-card"><div class="lbl">Throughput</div><div class="num">1,240 <small>rec/min</small></div></div>
+            <div class="stat-card"><div class="lbl">Interruptions</div><div class="num">2 <small>recovered</small></div></div>
+            <div class="stat-card"><div class="lbl">Spot hourly</div><div class="num">$0.24</div></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><span class="t">Resume log</span><span class="meta">batch_cursor.manifest.json</span></div>
+            <div class="panel-body" style="padding:16px 20px;">
+              <div class="events">
+                <div><span class="ev-hi">14:02:11</span> cursor commit @ 5,120 · fsync 0.8ms</div>
+                <div><span class="ev-rust">14:02:36</span> SIGTERM → lease MIGRATING</div>
+                <div><span class="ev-patina">14:03:02</span> resumed on l4 us-west-2 @ 5,120 — no records re-run</div>
+                <div><span class="ev-hi">14:41:55</span> cursor commit @ 7,812 · output sha256 verified</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<footer class="p-footer">
+  <span>ComputeHarbor — MIT licensed. Built by Creova.</span>
+  <span><a href="index.html">Product surfaces</a> · <a href="../index.html">Home</a> · <a href="https://github.com/creova-gif/computeharbor">GitHub</a></span>
+</footer>
+
+</body>
+</html>

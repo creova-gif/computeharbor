@@ -31,13 +31,13 @@ var (
 )
 
 type PoolQuote struct {
-	GPU                 GPUType
-	Provider            string
-	Region              string
-	VRAMGB              int
-	OnDemandHourlyUSD   float64
-	SpotHourlyUSD       float64
-	MeanPreemptionRateH float64
+	GPU                 GPUType `json:"gpu"`
+	Provider            string  `json:"provider"`
+	Region              string  `json:"region"`
+	VRAMGB              int     `json:"vram_gb"`
+	OnDemandHourlyUSD   float64 `json:"on_demand_hourly_usd"`
+	SpotHourlyUSD       float64 `json:"spot_hourly_usd"`
+	MeanPreemptionRateH float64 `json:"mean_preemption_rate_h"`
 }
 
 type EstimateRequest struct {
@@ -50,17 +50,17 @@ type EstimateRequest struct {
 }
 
 type EstimateResult struct {
-	Quote                PoolQuote
-	TotalWallHours       float64
-	RecoveryOverheadHrs  float64
-	OnDemandCostUSD      float64
-	RawSpotCostUSD       float64
-	GrossSavingsUSD      float64
-	PlatformFeeUSD       float64
-	NetCustomerCostUSD   float64
-	GrossSavingsFraction float64
-	NetSavingsFraction   float64
-	MeetsTargetSavings   bool
+	Quote                PoolQuote `json:"quote"`
+	TotalWallHours       float64   `json:"total_wall_hours"`
+	RecoveryOverheadHrs  float64   `json:"recovery_overhead_hrs"`
+	OnDemandCostUSD      float64   `json:"on_demand_cost_usd"`
+	RawSpotCostUSD       float64   `json:"raw_spot_cost_usd"`
+	GrossSavingsUSD      float64   `json:"gross_savings_usd"`
+	PlatformFeeUSD       float64   `json:"platform_fee_usd"`
+	NetCustomerCostUSD   float64   `json:"net_customer_cost_usd"`
+	GrossSavingsFraction float64   `json:"gross_savings_fraction"`
+	NetSavingsFraction   float64   `json:"net_savings_fraction"`
+	MeetsTargetSavings   bool      `json:"meets_target_savings"`
 }
 
 var defaultCatalog = map[GPUType]PoolQuote{

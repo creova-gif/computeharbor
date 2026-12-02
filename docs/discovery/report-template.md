@@ -23,7 +23,7 @@ Flag semantics (verified against `control-plane/cmd/computeharbor/main.go` + `pk
 - `-count` = GPUs per job. The audit ask is spend + GPU type + GPU-hours; if GPU count is unknown, ask once — do not guess silently. If they can't say, run `-count 1` and disclose "single-GPU assumption" in the report.
 - `-preemptions` = expected preemptions during the modeled window (not per-GPU, not per-month unless hours is monthly).
 - `-recovery-sec 2` = 2s conservative per-preemption allowance (checkpoint restore measured at ~20–30ms median in the SIGTERM benchmark; the extra covers reschedule + startup). Must be ≤30 — larger values error out.
-- `-fee 0.15` — the commercial fee is 15% of **gross savings**. The calculator's `MeetsTargetSavings` gate is hardcoded at 0.60 net; at a 15% fee the net is ~51% — **do not quote MeetsTargetSavings verbatim; quote NetSavingsFraction and GrossSavingsFraction separately and disclose both.**
+- `-fee 0.15` — the commercial fee is 15% of **gross savings**. The calculator's `meets_target_savings` gate is hardcoded at 0.60 net; at a 15% fee the net is ~51% — **do not quote meets_target_savings verbatim; quote net_savings_fraction and gross_savings_fraction separately and disclose both.**
 
 ## GPU mapping (unknown-SKU fallback — REQUIRED)
 
@@ -56,12 +56,12 @@ actual savings will differ.
 - GPUs: <count> | Monthly active GPU-hours: <hours> | Expected preemptions/mo: <n>
 
 ## Estimate (catalog-priced)
-- On-demand cost:        $<OnDemandCostUSD>
-- Raw spot cost:         $<RawSpotCostUSD>
-- Gross savings:         $<GrossSavingsUSD>  (<GrossSavingsFraction × 100>% of on-demand)
-- Platform fee (15%):    $<PlatformFeeUSD>
-- Net cost to you:       $<NetCustomerCostUSD>
-- Net savings:           <NetSavingsFraction × 100>%
+- On-demand cost:        $<on_demand_cost_usd>
+- Raw spot cost:         $<raw_spot_cost_usd>
+- Gross savings:         $<gross_savings_usd>  (<gross_savings_fraction × 100>% of on-demand)
+- Platform fee (15%):    $<platform_fee_usd>
+- Net cost to you:       $<net_customer_cost_usd>
+- Net savings:           <net_savings_fraction × 100>%
 
 (All `*Fraction` fields are 0–1 ratios — multiply by 100 before writing the %.)
 

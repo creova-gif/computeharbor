@@ -116,6 +116,7 @@ type serveConfig struct {
 	leaseTTL         time.Duration
 	stateFile        string
 	historyFile      string
+	profilesFile     string
 	snapshotInterval time.Duration
 	rateLimitRPS     float64
 	rateLimitBurst   int
@@ -155,6 +156,7 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 	stateFile := fs.String("state-file", "", "Optional path to persist coordinator JSON snapshot")
 	historyFile := fs.String("history-file", "", "Path to append-only JSONL job history (default: <state-file dir>/history.jsonl when -state-file is set; \"off\" disables)")
 	snapshotInterval := fs.Duration("snapshot-interval", 5*time.Second, "Background coordinator snapshot interval when -state-file is set")
+	profilesFile := fs.String("profiles-file", "", "Optional JSON file of observed pool profiles ({\"profiles\": [...]} or bare array) blended into cost ranking")
 	rateLimitRPS := fs.Float64("rate-limit-rps", 0, "Per-org HTTP rate limit in requests per second (<= 0 disables)")
 	rateLimitBurst := fs.Int("rate-limit-burst", 20, "Per-org HTTP rate limit burst size")
 	logJSON := fs.Bool("log-json", true, "Emit structured JSON HTTP request logs to stderr")
@@ -179,6 +181,7 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 		leaseTTL:         *leaseTTL,
 		stateFile:        *stateFile,
 		historyFile:      *historyFile,
+		profilesFile:     *profilesFile,
 		snapshotInterval: *snapshotInterval,
 		rateLimitRPS:     *rateLimitRPS,
 		rateLimitBurst:   *rateLimitBurst,
@@ -237,6 +240,14 @@ func serveListenerWithConfig(ctx context.Context, ln net.Listener, out io.Writer
 			}
 		}()
 		api.WithHistory(historyStore)
+	}
+
+	if cfg.profilesFile != "" {
+		profiles, err := cost.LoadProfilesFile(cfg.profilesFile)
+		if err != nil {
+			return fmt.Errorf("load profiles file: %w", err)
+		}
+		api.WithProfiles(profiles)
 	}
 
 	if webhookStats != nil {

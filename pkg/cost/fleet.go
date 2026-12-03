@@ -91,6 +91,14 @@ var regionalFleetCatalog = []RegionalPool{
 // RankFleet filters regional spot pools by minimum VRAM, optional provider, and minimum
 // availability score, returning placements sorted by highest CompositeScore first.
 func RankFleet(minVRAMGB int, providerFilter string, minAvailability float64) ([]FleetPlacement, error) {
+	return RankFleetWithProfiles(minVRAMGB, providerFilter, minAvailability, nil)
+}
+
+// RankFleetWithProfiles is RankFleet blended with observed pool profiles.
+// When a profile exists for a pool with enough samples, its observed
+// preemption rate, availability, and recovery seconds replace the catalog
+// constants in the scoring math.
+func RankFleetWithProfiles(minVRAMGB int, providerFilter string, minAvailability float64, profiles *ProfileSet) ([]FleetPlacement, error) {
 	if minVRAMGB < 0 {
 		return nil, ErrInvalidVRAM
 	}
@@ -111,12 +119,29 @@ func RankFleet(minVRAMGB int, providerFilter string, minAvailability float64) ([
 		if provider != "" && pool.Provider != provider {
 			continue
 		}
-		if pool.AvailabilityScore < minAvailability {
+		preemptionRate := pool.PreemptionRateH
+		availability := pool.AvailabilityScore
+		recoverySeconds := fleetRecoverySeconds
+		if profiles != nil {
+			if prof, ok := profiles.Lookup(pool.GPU, pool.Provider, pool.Region); ok && prof.Samples >= MinProfileSamples {
+				if prof.PreemptionRateH > 0 {
+					preemptionRate = prof.PreemptionRateH
+				}
+				if prof.Availability > 0 {
+					availability = prof.Availability
+				}
+				if prof.RecoverySeconds > 0 {
+					recoverySeconds = prof.RecoverySeconds
+				}
+			}
+		}
+
+		if availability < minAvailability {
 			continue
 		}
 
 		// Account for checkpoint/restart overhead per expected preemption.
-		recoveryMultiplier := 1.0 + (pool.PreemptionRateH*fleetRecoverySeconds)/3600.0
+		recoveryMultiplier := 1.0 + (preemptionRate*recoverySeconds)/3600.0
 		effectiveHourly := pool.SpotHourlyUSD * recoveryMultiplier
 
 		netSavingsFraction := 0.0
@@ -125,7 +150,7 @@ func RankFleet(minVRAMGB int, providerFilter string, minAvailability float64) ([
 		}
 
 		// Weight cost savings (60%) and capacity availability (40%) into [0, 1].
-		composite := 0.6*netSavingsFraction + 0.4*pool.AvailabilityScore
+		composite := 0.6*netSavingsFraction + 0.4*availability
 
 		placements = append(placements, FleetPlacement{
 			Pool:               pool,

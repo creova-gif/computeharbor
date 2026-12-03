@@ -23,7 +23,7 @@ func (s *Server) handleRankFleet(w http.ResponseWriter, r *http.Request) {
 
 	provider := q.Get("provider")
 
-	placements, err := cost.RankFleet(minVRAM, provider, minAvailability)
+	placements, err := cost.RankFleetWithProfiles(minVRAM, provider, minAvailability, s.profiles)
 	if err != nil {
 		writeDomainError(w, err)
 		return

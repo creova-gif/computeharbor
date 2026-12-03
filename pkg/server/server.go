@@ -38,6 +38,7 @@ type Server struct {
 	orgAPIKeys   map[string]string
 	webhookStats WebhookStats
 	historyStore *history.Store
+	profiles     *cost.ProfileSet
 	draining     atomic.Bool
 	httpMetrics  *httpMetrics
 	barrierMu    sync.Mutex
@@ -110,6 +111,14 @@ func (s *Server) WithWebhookStats(stats WebhookStats) *Server {
 // successful lease mutation is appended to the store for analytics.
 func (s *Server) WithHistory(store *history.Store) *Server {
 	s.historyStore = store
+	return s
+}
+
+// WithProfiles configures observed pool profiles used to blend measured
+// benchmark data into cost ranking (recovery seconds, availability,
+// preemption rates) in place of catalog constants.
+func (s *Server) WithProfiles(set *cost.ProfileSet) *Server {
+	s.profiles = set
 	return s
 }
 
@@ -623,7 +632,7 @@ func (s *Server) handleRankCost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ranked, err := cost.RankPoolsForWorkload(minVRAM, count, hours, fee)
+	ranked, err := cost.RankPoolsForWorkloadWithProfiles(minVRAM, count, hours, fee, s.profiles)
 	if err != nil {
 		writeDomainError(w, err)
 		return

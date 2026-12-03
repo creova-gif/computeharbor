@@ -46,7 +46,7 @@ uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev]"
 # python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 ```
 
-Installing the Python package exposes three console scripts: `computeharbor-worker`, `computeharbor-supervisor`, and `computeharbor-batch`.
+Installing the Python package exposes four console scripts: `computeharbor-worker`, `computeharbor-supervisor`, `computeharbor-batch`, and `computeharbor-benchmark`.
 
 > **macOS troubleshooting:** if console scripts or `import computeharbor_worker` fail with `ModuleNotFoundError` inside `.venv`, macOS may have flagged the venv hidden (`UF_HIDDEN`), which makes Python ≥3.12 skip the editable-install `.pth` file. Fix: `chflags -R nohidden .venv` ([cpython#148121](https://github.com/python/cpython/issues/148121)).
 
@@ -66,7 +66,7 @@ Start the control plane, then run the Python quickstart ([`examples/quickstart.p
 | Command | Purpose | Key Flags |
 | --- | --- | --- |
 | `computeharbor` | Estimate spot vs on-demand cost or rank pools | `-gpu`, `-count`, `-hours`, `-preemptions`, `-recovery-sec`, `-fee`, `-rank-vram` |
-| `computeharbor serve` | Start the HTTP control-plane API & stale-lease reaper | `-addr`, `-reap-interval`, `-lease-ttl`, `-state-file`, `-snapshot-interval`, `-rate-limit-rps`, `-rate-limit-burst`, `-log-json`, `-webhook-url`, `-webhook-secret`, `-api-key` |
+| `computeharbor serve` | Start the HTTP control-plane API & stale-lease reaper | `-addr`, `-reap-interval`, `-lease-ttl`, `-state-file`, `-history-file`, `-profiles-file`, `-snapshot-interval`, `-rate-limit-rps`, `-rate-limit-burst`, `-log-json`, `-webhook-url`, `-webhook-secret`, `-api-key` |
 | `computeharbor status` | Query org jobs or a single job lease as JSON | `-url`, `-org` (required), `-job` |
 | `computeharbor savings` | Rank multi-region spot fleet placements | `-url`, `-min-vram`, `-provider`, `-min-availability` |
 
@@ -86,6 +86,7 @@ Start the control plane, then run the Python quickstart ([`examples/quickstart.p
   Optional flags: `--remote-store-dir` (object-store mirror), `--max-checkpoints` (retained local checkpoint pairs, default `5`, `0` for unlimited), `--metadata-provider gcp|aws` (poll cloud preemption metadata and trigger `SIGTERM`, with `--metadata-url` and `--metadata-poll-sec`), `--step-delay-sec`, `--ready-file`, and `--summary-out`.
 - **`computeharbor-supervisor`** (`computeharbor_worker.supervisor`): Submits a job and supervises multi-attempt spot failover across preemptions up to `--max-preemptions` (`--control-plane-url`, `--org-id`, `--job-id`, `--gpu`, `--checkpoint-dir`, `--target-steps`, `--worker-prefix`, `--remote-store-dir`, `--summary-out`).
 - **`computeharbor-batch`** (`computeharbor_worker.batch_inference`): Runs deterministic, checkpointed batch inference with atomic `SIGTERM` cursor recovery (`--job-id`, `--checkpoint-dir`, `--prompts-file`, `--num-prompts`, `--seed`, `--batch-size`, `--spot-hourly-usd`, `--record-delay-sec`, `--ready-file`, `--manifest-out`).
+- **`computeharbor-benchmark`** (`computeharbor_worker.benchmark`): Reproducible per-SKU benchmark harness — runs the fixed LoRA workload N times against a live control plane, optionally injecting a SIGTERM at `--preempt-at-step`, and emits a JSON report (steps/sec, step-time percentiles, flush latency, SIGTERM→RUNNING recovery latency, success rate). `--profile-out` writes a document loadable via `computeharbor serve -profiles-file` so measured numbers feed back into cost ranking (`--control-plane-url`, `--org-id`, `--gpu`, `--provider`, `--region`, `--iterations`, `--target-steps`, `--preempt-at-step`; see [ADR-012](docs/adr/012-benchmark-profiles.md)).
 
 ## HTTP Control Plane API
 
@@ -114,6 +115,8 @@ Full OpenAPI 3.1 specification: [`docs/openapi.yaml`](docs/openapi.yaml). Tenant
 ### Server Configuration Flags (`computeharbor serve`)
 
 - `-state-file` / `-snapshot-interval`: Path for atomic coordinator JSON snapshot persistence across restarts, and background snapshot cadence when `-state-file` is set (default `5s`).
+- `-history-file`: Append-only JSONL job history powering `GET /v1/analytics/summary` (defaults to `<state-file dir>/history.jsonl` when `-state-file` is set; `off` disables).
+- `-profiles-file`: JSON file of observed pool profiles (e.g. from `computeharbor-benchmark --profile-out`) blended into `/v1/fleet/rank`, `/v1/cost/rank`, and `/v1/schedule` in place of catalog constants ([`ADR-012`](docs/adr/012-benchmark-profiles.md)).
 - `-reap-interval` / `-lease-ttl`: Background stale-lease reaper cadence (default `5s`) and heartbeat TTL (default `30s`).
 - `-rate-limit-rps` / `-rate-limit-burst`: Per-org token-bucket rate limiting (`0` disables; default burst `20`).
 - `-log-json`: Emit structured JSON HTTP request logs via `slog` to `stderr` (default `true`).

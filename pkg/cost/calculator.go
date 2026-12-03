@@ -220,18 +220,37 @@ func Calculate(req EstimateRequest) (EstimateResult, error) {
 }
 
 func RankPoolsForWorkload(minVRAMGB int, gpuCount int, activeHours float64, feeFraction float64) ([]EstimateResult, error) {
+	return RankPoolsForWorkloadWithProfiles(minVRAMGB, gpuCount, activeHours, feeFraction, nil)
+}
+
+// RankPoolsForWorkloadWithProfiles is RankPoolsForWorkload blended with
+// observed per-GPU profiles: sample-weighted recovery seconds and preemption
+// rates replace the catalog constants when profile data exists.
+func RankPoolsForWorkloadWithProfiles(minVRAMGB int, gpuCount int, activeHours float64, feeFraction float64, profiles *ProfileSet) ([]EstimateResult, error) {
 	results := make([]EstimateResult, 0, len(defaultCatalog))
 	for _, quote := range Catalog() {
 		if quote.VRAMGB < minVRAMGB {
 			continue
 		}
-		expectedPreempts := int(math.Ceil(activeHours * quote.MeanPreemptionRateH))
+		preemptionRate := quote.MeanPreemptionRateH
+		recoverySeconds := 12.0
+		if profiles != nil {
+			if rec, prem, ok := profiles.LookupGPU(quote.GPU); ok {
+				if rec > 0 {
+					recoverySeconds = rec
+				}
+				if prem > 0 {
+					preemptionRate = prem
+				}
+			}
+		}
+		expectedPreempts := int(math.Ceil(activeHours * preemptionRate))
 		res, err := Calculate(EstimateRequest{
 			GPU:                quote.GPU,
 			GPUCount:           gpuCount,
 			ActiveTrainingHrs:  activeHours,
 			ExpectedPreempts:   expectedPreempts,
-			RecoverySeconds:    12.0,
+			RecoverySeconds:    recoverySeconds,
 			SavingsFeeFraction: feeFraction,
 		})
 		if err != nil {

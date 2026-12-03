@@ -41,7 +41,7 @@ func (s *Server) handleSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ranked, err := cost.RankPoolsForWorkload(req.MinVRAMGB, req.GPUCount, req.ActiveHours, req.FeeFraction)
+	ranked, err := cost.RankPoolsForWorkloadWithProfiles(req.MinVRAMGB, req.GPUCount, req.ActiveHours, req.FeeFraction, s.profiles)
 	if err != nil {
 		writeDomainError(w, err)
 		return

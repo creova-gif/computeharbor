@@ -61,13 +61,18 @@ observed compute seconds.
   scheduling-latency metric (queue wait = assign TS − submit TS, derivable
   from history records).
 
-### Phase 4 — Profiling engine & benchmark artifact
-- Package chaos harness + per-SKU benchmark script (fixed LoRA config →
-  steps/sec, flush latency, recovery latency per GPU/region) emitting
-  reproducible JSON reports.
-- Feed measured per-pool performance back into the cost ranker (replace
-  hand-maintained `AvailabilityScore` and recovery constants with observed
-  distributions).
+### Phase 4 — Profiling engine & benchmark artifact (shipped, ADR-012)
+- `computeharbor-benchmark` CLI: fixed LoRA workload × N iterations against
+  a live control plane, optional `--preempt-at-step` SIGTERM injection,
+  emits reproducible JSON (steps/sec, step-time p50/p95, flush latency,
+  SIGTERM→RUNNING recovery latency, success rate) per gpu/provider/region.
+- `pkg/cost` profiles overlay + `serve -profiles-file`: observed
+  recovery_seconds / availability / preemption_rate_h blend into
+  `RankFleet`, `RankPoolsForWorkload`, `/v1/fleet/rank`, `/v1/cost/rank`,
+  `/v1/schedule` in place of catalog constants. Benchmark `--profile-out`
+  emits the loadable format directly.
+- Remaining: organic preemption rates from production history (Phase 5),
+  profile decay/TTL, API exposure of active profiles.
 
 ### Phase 5 — Forecasting & capacity planning
 - Time-series over job history → duration/ETA prediction, queue-depth

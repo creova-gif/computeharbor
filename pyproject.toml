@@ -41,6 +41,7 @@ Documentation = "https://github.com/creova-gif/computeharbor/tree/main/docs"
 computeharbor-worker = "computeharbor_worker.daemon:main"
 computeharbor-supervisor = "computeharbor_worker.supervisor:main"
 computeharbor-batch = "computeharbor_worker.batch_inference:main"
+computeharbor-benchmark = "computeharbor_worker.benchmark:main"
 
 [tool.setuptools.packages.find]
 where = ["worker/src"]

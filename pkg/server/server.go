@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/creova-gif/computeharbor/pkg/cost"
+	"github.com/creova-gif/computeharbor/pkg/history"
 	"github.com/creova-gif/computeharbor/pkg/orchestrator"
 )
 
@@ -36,6 +37,7 @@ type Server struct {
 	apiKey       string
 	orgAPIKeys   map[string]string
 	webhookStats WebhookStats
+	historyStore *history.Store
 	draining     atomic.Bool
 	httpMetrics  *httpMetrics
 	barrierMu    sync.Mutex
@@ -104,6 +106,38 @@ func (s *Server) WithWebhookStats(stats WebhookStats) *Server {
 	return s
 }
 
+// WithHistory configures durable job history recording on the Server. Every
+// successful lease mutation is appended to the store for analytics.
+func (s *Server) WithHistory(store *history.Store) *Server {
+	s.historyStore = store
+	return s
+}
+
+// record appends a lease snapshot to the history store, logging failures
+// without failing the request.
+func (s *Server) record(lease orchestrator.JobLease, event string) {
+	if s.historyStore == nil {
+		return
+	}
+	if err := s.historyStore.Record(lease, event); err != nil && s.logger != nil {
+		s.logger.Error("history record failed", "job_id", lease.JobID, "error", err)
+	}
+}
+
+// recordTerminal maps a post-mutation lease status to its lifecycle event name.
+func recordTerminal(lease orchestrator.JobLease) string {
+	switch lease.Status {
+	case orchestrator.StatusCompleted:
+		return "job.completed"
+	case orchestrator.StatusFailed:
+		return "job.failed"
+	case orchestrator.StatusCancelled:
+		return "job.cancelled"
+	default:
+		return ""
+	}
+}
+
 // SetDraining marks the server as draining (true) or ready (false) for /readyz
 // readiness probes.
 func (s *Server) SetDraining(v bool) {
@@ -168,7 +202,13 @@ func (s *Server) StartReaper(ctx context.Context, interval, ttl time.Duration) <
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				s.coord.ReapStaleLeases(ttl)
+				for _, lease := range s.coord.ReapStaleLeases(ttl) {
+					event := recordTerminal(lease)
+					if event == "" {
+						event = "job.preempted"
+					}
+					s.record(lease, event)
+				}
 			}
 		}
 	}()
@@ -226,6 +266,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /v1/fleet/rank", s.handleRankFleet)
 	s.mux.HandleFunc("POST /v1/schedule", s.handleSchedule)
 	s.mux.HandleFunc("GET /v1/billing/summary", s.handleBillingSummary)
+	s.mux.HandleFunc("GET /v1/analytics/summary", s.handleAnalyticsSummary)
 }
 
 type errorResponse struct {
@@ -341,6 +382,7 @@ func (s *Server) handleSubmitJob(w http.ResponseWriter, r *http.Request) {
 		writeDomainError(w, err)
 		return
 	}
+	s.record(lease, "job.submitted")
 	writeJSON(w, http.StatusCreated, toJobLeaseResponse(lease))
 }
 
@@ -448,6 +490,7 @@ func (s *Server) handleAssignWorker(w http.ResponseWriter, r *http.Request) {
 		writeDomainError(w, err)
 		return
 	}
+	s.record(lease, "job.assigned")
 	writeJSON(w, http.StatusOK, toJobLeaseResponse(lease))
 }
 
@@ -472,6 +515,7 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 		writeDomainError(w, err)
 		return
 	}
+	s.record(lease, "")
 	writeJSON(w, http.StatusOK, toJobLeaseResponse(lease))
 }
 
@@ -486,6 +530,11 @@ func (s *Server) handleNotifySIGTERM(w http.ResponseWriter, r *http.Request) {
 		writeDomainError(w, err)
 		return
 	}
+	event := recordTerminal(lease)
+	if event == "" {
+		event = "job.preempted"
+	}
+	s.record(lease, event)
 	writeJSON(w, http.StatusOK, toJobLeaseResponse(lease))
 }
 
@@ -513,6 +562,11 @@ func (s *Server) handleCommitCheckpoint(w http.ResponseWriter, r *http.Request) 
 	if lease.Status == orchestrator.StatusCompleted || lease.Status == orchestrator.StatusFailed {
 		s.deleteBarrier(id)
 	}
+	event := recordTerminal(lease)
+	if event == "" {
+		event = "job.checkpointed"
+	}
+	s.record(lease, event)
 	writeJSON(w, http.StatusOK, toJobLeaseResponse(lease))
 }
 
@@ -528,6 +582,7 @@ func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.deleteBarrier(id)
+	s.record(lease, "job.cancelled")
 	writeJSON(w, http.StatusOK, toJobLeaseResponse(lease))
 }
 

@@ -563,6 +563,40 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
+  /v1/analytics/summary:
+    get:
+      tags: [Analytics]
+      summary: Get aggregated job history analytics for an organization
+      description: >-
+        Returns accumulated compute intelligence from the durable job history
+        store: job counts by status, observed active training seconds, average
+        step time and recovery latency, and a per-GPU breakdown. Requires the
+        control plane to be started with a history file (`-history-file`, or
+        `-state-file` which defaults history to `<state-file dir>/history.jsonl`).
+      operationId: getAnalyticsSummary
+      parameters:
+        - $ref: "#/components/parameters/OrgIDHeader"
+      responses:
+        "200":
+          description: Organization job history analytics summary
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsSummary"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: History store is not enabled on this control plane
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   securitySchemes:
     BearerAuth:
@@ -1077,6 +1111,85 @@ components:
           format: double
           minimum: 0
           description: Total worker-measured active training seconds for the org.
+
+    AnalyticsSummary:
+      type: object
+      required:
+        - org_id
+        - total_jobs
+        - jobs_by_status
+        - total_steps
+        - total_preemptions
+        - total_observed_active_sec
+        - avg_step_time_ms
+        - avg_recovery_dur_ms
+        - gpu_breakdown
+      properties:
+        org_id:
+          type: string
+        total_jobs:
+          type: integer
+          minimum: 0
+        jobs_by_status:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: Job counts keyed by lifecycle status.
+        total_steps:
+          type: integer
+          minimum: 0
+        total_preemptions:
+          type: integer
+          minimum: 0
+        total_observed_active_sec:
+          type: number
+          format: double
+          minimum: 0
+        avg_step_time_ms:
+          type: number
+          format: double
+          minimum: 0
+          description: Mean latest-reported step time across jobs with telemetry.
+        avg_recovery_dur_ms:
+          type: number
+          format: double
+          minimum: 0
+        gpu_breakdown:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/GPURollup"
+
+    GPURollup:
+      type: object
+      required:
+        - jobs
+        - completed
+        - failed
+        - total_steps
+        - observed_active_sec
+        - avg_step_time_ms
+      properties:
+        jobs:
+          type: integer
+          minimum: 0
+        completed:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        total_steps:
+          type: integer
+          minimum: 0
+        observed_active_sec:
+          type: number
+          format: double
+          minimum: 0
+        avg_step_time_ms:
+          type: number
+          format: double
+          minimum: 0
 
     BarrierRequest:
       type: object

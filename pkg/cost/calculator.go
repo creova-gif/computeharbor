@@ -61,6 +61,12 @@ type EstimateResult struct {
 	GrossSavingsFraction float64   `json:"gross_savings_fraction"`
 	NetSavingsFraction   float64   `json:"net_savings_fraction"`
 	MeetsTargetSavings   bool      `json:"meets_target_savings"`
+
+	// Unrounded values retained for cross-job aggregation; the exported
+	// USD fields are rounded to 4 decimals for display and collapse to zero
+	// for sub-cent jobs, which would zero out aggregate savings fractions.
+	OnDemandCostUSDRaw    float64 `json:"-"`
+	NetCustomerCostUSDRaw float64 `json:"-"`
 }
 
 var defaultCatalog = map[GPUType]PoolQuote{
@@ -205,17 +211,19 @@ func Calculate(req EstimateRequest) (EstimateResult, error) {
 	}
 
 	return EstimateResult{
-		Quote:                quote,
-		TotalWallHours:       round4(totalWallHrs),
-		RecoveryOverheadHrs:  round4(recoveryHrs),
-		OnDemandCostUSD:      round4(onDemandCost),
-		RawSpotCostUSD:       round4(rawSpotCost),
-		GrossSavingsUSD:      round4(grossSavings),
-		PlatformFeeUSD:       round4(platformFee),
-		NetCustomerCostUSD:   round4(netCustomerCost),
-		GrossSavingsFraction: round4(grossSavingsFraction),
-		NetSavingsFraction:   round4(netSavingsFraction),
-		MeetsTargetSavings:   netSavingsFraction >= 0.60,
+		Quote:                 quote,
+		TotalWallHours:        round4(totalWallHrs),
+		RecoveryOverheadHrs:   round4(recoveryHrs),
+		OnDemandCostUSD:       round4(onDemandCost),
+		RawSpotCostUSD:        round4(rawSpotCost),
+		GrossSavingsUSD:       round4(grossSavings),
+		PlatformFeeUSD:        round4(platformFee),
+		NetCustomerCostUSD:    round4(netCustomerCost),
+		GrossSavingsFraction:  round4(grossSavingsFraction),
+		NetSavingsFraction:    round4(netSavingsFraction),
+		MeetsTargetSavings:    netSavingsFraction >= 0.60,
+		OnDemandCostUSDRaw:    onDemandCost,
+		NetCustomerCostUSDRaw: netCustomerCost,
 	}, nil
 }
 

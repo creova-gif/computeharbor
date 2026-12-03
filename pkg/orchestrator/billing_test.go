@@ -164,3 +164,36 @@ func TestBillingSummaryUsesMeasuredTelemetry(t *testing.T) {
 			measured.EstimatedSpotUSD, estimated.EstimatedSpotUSD)
 	}
 }
+
+func TestBillingSummarySubCentJobKeepsSavingsFraction(t *testing.T) {
+	coord := NewCoordinator()
+
+	// A sub-second job produces a sub-cent on-demand cost that rounds to 0.00
+	// in the display fields; the aggregate savings fraction must still be
+	// computed from unrounded values (regression: CI e2e flake).
+	if _, err := coord.SubmitJob("job-tiny", "org-t", cost.GPUH100_80G, 20, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.AssignWorker("job-tiny", "w1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.HeartbeatWithTelemetry("job-tiny", "w1", &JobTelemetry{
+		Step: 20, TrainElapsedSec: 0.005,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.CommitCheckpoint("job-tiny", CheckpointRef{Step: 20}); err != nil {
+		t.Fatal(err)
+	}
+
+	summary, err := coord.BillingSummary("org-t", 0.12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.EstimatedOnDemandUSD != 0 {
+		t.Fatalf("expected rounded on-demand to collapse to zero for regression setup, got %+v", summary)
+	}
+	if summary.NetSavingsFraction < 0.5 {
+		t.Fatalf("sub-cent job zeroed savings fraction: %+v", summary)
+	}
+}

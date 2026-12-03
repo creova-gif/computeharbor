@@ -25,7 +25,7 @@ spec:
         fsGroup: 65532
       containers:
         - name: control-plane
-          image: ghcr.io/computeharbor/control-plane:latest
+          image: ghcr.io/creova-gif/computeharbor-control-plane:latest
           imagePullPolicy: IfNotPresent
           args:
             - serve
@@ -71,7 +71,8 @@ spec:
               mountPath: /var/lib/computeharbor
       volumes:
         - name: state-data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: computeharbor-state
 ---
 apiVersion: v1
 kind: Service

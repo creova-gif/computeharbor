@@ -175,12 +175,20 @@ class ControlPlaneClient:
             payload={"worker_node_id": worker_node_id},
         )
 
-    def heartbeat(self, job_id: str, worker_node_id: str) -> dict[str, Any]:
+    def heartbeat(
+        self,
+        job_id: str,
+        worker_node_id: str,
+        telemetry: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         """Report a worker heartbeat for an active job lease."""
+        payload: dict[str, Any] = {"worker_node_id": worker_node_id}
+        if telemetry is not None:
+            payload["telemetry"] = telemetry
         return self._request(
             "POST",
             f"/v1/jobs/{job_id}/heartbeat",
-            payload={"worker_node_id": worker_node_id},
+            payload=payload,
         )
 
     def notify_sigterm(self, job_id: str) -> dict[str, Any]:

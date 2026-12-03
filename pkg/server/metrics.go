@@ -104,6 +104,14 @@ func (s *Server) handleMetrics(w http.ResponseWriter, _ *http.Request) {
 	b.WriteString("# TYPE computeharbor_max_recovery_duration_ms gauge\n")
 	fmt.Fprintf(&b, "computeharbor_max_recovery_duration_ms %d\n", stats.MaxRecoveryDurMs)
 
+	b.WriteString("# HELP computeharbor_observed_active_seconds Total worker-measured active training seconds across jobs.\n")
+	b.WriteString("# TYPE computeharbor_observed_active_seconds gauge\n")
+	fmt.Fprintf(&b, "computeharbor_observed_active_seconds %s\n", strconv.FormatFloat(stats.TotalObservedActiveSec, 'f', -1, 64))
+
+	b.WriteString("# HELP computeharbor_jobs_with_telemetry Number of jobs with worker-reported telemetry.\n")
+	b.WriteString("# TYPE computeharbor_jobs_with_telemetry gauge\n")
+	fmt.Fprintf(&b, "computeharbor_jobs_with_telemetry %d\n", stats.JobsWithTelemetry)
+
 	if s.webhookStats != nil {
 		b.WriteString("# HELP computeharbor_webhook_delivered_total Total number of delivered webhook events.\n")
 		b.WriteString("# TYPE computeharbor_webhook_delivered_total counter\n")

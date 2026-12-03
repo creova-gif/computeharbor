@@ -111,3 +111,56 @@ func TestBillingSummaryEmptyOrgAndValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestBillingSummaryUsesMeasuredTelemetry(t *testing.T) {
+	coord := NewCoordinator()
+
+	// 400 steps but only ~60s of measured training time: billing must use the
+	// observed duration, not the 400*10s step-based fallback.
+	if _, err := coord.SubmitJob("job-measured", "org-m", cost.GPUH100_80G, 1000, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.AssignWorker("job-measured", "w1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.HeartbeatWithTelemetry("job-measured", "w1", &JobTelemetry{
+		Step: 400, TrainElapsedSec: 60.0,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.CommitCheckpoint("job-measured", CheckpointRef{Step: 400}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Identical job without telemetry keeps the step-based estimate.
+	if _, err := coord.SubmitJob("job-estimated", "org-e", cost.GPUH100_80G, 1000, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.AssignWorker("job-estimated", "w2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.CommitCheckpoint("job-estimated", CheckpointRef{Step: 400}); err != nil {
+		t.Fatal(err)
+	}
+
+	measured, err := coord.BillingSummary("org-m", 0.12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	estimated, err := coord.BillingSummary("org-e", 0.12)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if measured.JobsWithTelemetry != 1 || measured.ObservedActiveSec != 60.0 {
+		t.Fatalf("unexpected measured summary fields: %+v", measured)
+	}
+	if estimated.JobsWithTelemetry != 0 || estimated.ObservedActiveSec != 0 {
+		t.Fatalf("unexpected estimated summary fields: %+v", estimated)
+	}
+	// 60s measured vs ~4000s estimated: measured spot cost must be far lower.
+	if measured.EstimatedSpotUSD >= estimated.EstimatedSpotUSD/10 {
+		t.Fatalf("measured spot %v not meaningfully below estimated %v",
+			measured.EstimatedSpotUSD, estimated.EstimatedSpotUSD)
+	}
+}

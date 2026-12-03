@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -45,6 +46,7 @@ def run_job_with_failover(
     config: LoRAConfig | None = None,
     worker_runner: WorkerRunner | None = None,
     api_key: str | None = None,
+    gpu_telemetry: bool = False,
 ) -> FailoverResult:
     """Run a job across spot preemptions until completion or failure."""
     if max_preemptions < 0:
@@ -78,6 +80,7 @@ def run_job_with_failover(
                 step_delay_sec=step_delay_sec,
                 remote_store=remote_store,
                 config=config,
+                gpu_telemetry=gpu_telemetry,
             )
 
         lease = client.get_job(job_id)
@@ -125,6 +128,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--remote-store-dir", default="")
     parser.add_argument("--summary-out", default="")
     parser.add_argument("--api-key", default=None)
+    parser.add_argument(
+        "--gpu-telemetry",
+        action="store_true",
+        default=os.environ.get("COMPUTEHARBOR_GPU_TELEMETRY") == "1",
+        help="Report GPU utilization/memory metrics via nvidia-smi in heartbeats",
+    )
     args = parser.parse_args(argv)
 
     remote_store: CheckpointStore | None = (
@@ -146,6 +155,7 @@ def main(argv: list[str] | None = None) -> int:
         heartbeat_interval_sec=args.heartbeat_interval_sec,
         step_delay_sec=args.step_delay_sec,
         remote_store=remote_store,
+        gpu_telemetry=args.gpu_telemetry,
     )
     output_json = json.dumps(asdict(result), indent=2)
     if args.summary_out:

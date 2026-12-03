@@ -28,6 +28,8 @@ type BillingSummary struct {
 	PlatformFeeUSD       float64 `json:"platform_fee_usd"`
 	NetSavingsUSD        float64 `json:"net_savings_usd"`
 	NetSavingsFraction   float64 `json:"net_savings_fraction"`
+	JobsWithTelemetry    int     `json:"jobs_with_telemetry"`
+	ObservedActiveSec    float64 `json:"observed_active_sec"`
 }
 
 // BillingSummary aggregates estimated on-demand vs spot costs, platform fees,
@@ -55,17 +57,31 @@ func (c *Coordinator) BillingSummary(orgID string, feeFraction float64) (Billing
 		summary.TotalSteps += job.CurrentStep
 		summary.TotalPreemptions += job.PreemptionCount
 
+		if job.Telemetry != nil {
+			summary.JobsWithTelemetry++
+		}
+		summary.ObservedActiveSec += job.ObservedTrainingSeconds()
+
 		if job.CurrentStep <= 0 {
 			continue
 		}
 
+		// Prefer worker-measured wall-clock training time; fall back to the
+		// per-step estimate for jobs that have not reported telemetry yet.
 		activeHrs := float64(job.CurrentStep) * (defaultSecondsPerStep / 3600.0)
+		if observed := job.ObservedTrainingSeconds(); observed > 0 {
+			activeHrs = observed / 3600.0
+		}
+		recoverySeconds := defaultRecoverySeconds
+		if job.LastRecoveryDurMs > 0 {
+			recoverySeconds = float64(job.LastRecoveryDurMs) / 1000.0
+		}
 		est, err := cost.Calculate(cost.EstimateRequest{
 			GPU:                job.GPU,
 			GPUCount:           1,
 			ActiveTrainingHrs:  activeHrs,
 			ExpectedPreempts:   job.PreemptionCount,
-			RecoverySeconds:    defaultRecoverySeconds,
+			RecoverySeconds:    recoverySeconds,
 			SavingsFeeFraction: feeFraction,
 		})
 		if err != nil {
@@ -82,6 +98,7 @@ func (c *Coordinator) BillingSummary(orgID string, feeFraction float64) (Billing
 	summary.EstimatedSpotUSD = round4(totalSpot)
 	summary.PlatformFeeUSD = round4(totalFee)
 	summary.NetSavingsUSD = round4(totalNetSavings)
+	summary.ObservedActiveSec = round4(summary.ObservedActiveSec)
 	if totalOnDemand > 0 {
 		summary.NetSavingsFraction = round4(totalNetSavings / totalOnDemand)
 	}

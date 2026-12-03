@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import FrameType
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -105,6 +106,9 @@ class LoRATrainer:
         self.step: int = 0
         self.epoch: int = 0
         self.loss_history: list[float] = []
+        self.last_step_time_ms: float = 0.0
+        self.train_elapsed_sec: float = 0.0
+        self.last_checkpoint_bytes: int = 0
 
     def restore_if_available(self) -> bool:
         if not self.checkpoint_mgr.has_latest():
@@ -146,6 +150,23 @@ class LoRATrainer:
             np_rng_state=self.np_rng.bit_generator.state,
             preempted=preempted,
         )
+
+    def _record_checkpoint_size(self, manifest: CheckpointManifest) -> None:
+        try:
+            path = self.checkpoint_mgr.checkpoint_dir / manifest.safetensors_filename
+            self.last_checkpoint_bytes = path.stat().st_size
+        except OSError:
+            pass
+
+    def telemetry_snapshot(self) -> dict[str, Any]:
+        """Return the latest worker-side training telemetry for heartbeats."""
+        return {
+            "step": self.step,
+            "loss": self.loss_history[-1] if self.loss_history else 0.0,
+            "step_time_ms": round(self.last_step_time_ms, 3),
+            "train_elapsed_sec": round(self.train_elapsed_sec, 3),
+            "checkpoint_bytes": self.last_checkpoint_bytes,
+        }
 
     def _train_single_step(self) -> float:
         cfg = self.config
@@ -215,10 +236,14 @@ class LoRATrainer:
         start_step = self.step
         manifest: CheckpointManifest | None = None
         preempted = False
+        train_start = time.perf_counter()
 
         with PreemptionSignalGuard() as guard:
             while self.step < target_steps:
+                step_t0 = time.perf_counter()
                 self._train_single_step()
+                self.last_step_time_ms = (time.perf_counter() - step_t0) * 1000.0
+                self.train_elapsed_sec = time.perf_counter() - train_start
                 if ready_file is not None and not ready_file.exists():
                     ready_file.write_text(str(self.step), encoding="utf-8")
 
@@ -235,10 +260,12 @@ class LoRATrainer:
                 if guard.preempt_requested:
                     preempted = True
                     manifest = self.flush_checkpoint(preempted=True)
+                    self._record_checkpoint_size(manifest)
                     break
 
             if not preempted:
                 manifest = self.flush_checkpoint(preempted=False)
+                self._record_checkpoint_size(manifest)
 
         a_sha = hashlib.sha256(self.lora_a.tobytes()).hexdigest()
         b_sha = hashlib.sha256(self.lora_b.tobytes()).hexdigest()

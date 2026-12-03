@@ -43,6 +43,20 @@ type CheckpointRef struct {
 	FlushLatencyMs int64     `json:"flush_latency_ms"`
 }
 
+// JobTelemetry is worker-reported training progress and optional hardware
+// metrics carried on a heartbeat. All fields are best-effort observations.
+type JobTelemetry struct {
+	Step            int       `json:"step"`
+	Loss            float64   `json:"loss"`
+	StepTimeMs      float64   `json:"step_time_ms"`
+	TrainElapsedSec float64   `json:"train_elapsed_sec"`
+	CheckpointBytes int64     `json:"checkpoint_bytes,omitempty"`
+	GPUUtilPct      *float64  `json:"gpu_util_pct,omitempty"`
+	GPUMemUsedMB    *float64  `json:"gpu_mem_used_mb,omitempty"`
+	GPUMemTotalMB   *float64  `json:"gpu_mem_total_mb,omitempty"`
+	ReportedAt      time.Time `json:"reported_at"`
+}
+
 type JobLease struct {
 	JobID             string
 	OrgID             string
@@ -58,13 +72,28 @@ type JobLease struct {
 	LastHeartbeatAt   time.Time
 	PreemptedAt       time.Time
 	LastRecoveryDurMs int64
+	Telemetry         *JobTelemetry
+	ObservedActiveSec float64
+}
+
+// ObservedTrainingSeconds returns measured active training seconds across all
+// worker attempts: prior attempts folded at reassignment plus the elapsed time
+// reported by the latest heartbeat telemetry.
+func (j JobLease) ObservedTrainingSeconds() float64 {
+	total := j.ObservedActiveSec
+	if j.Telemetry != nil && j.Telemetry.TrainElapsedSec > 0 {
+		total += j.Telemetry.TrainElapsedSec
+	}
+	return total
 }
 
 type CoordinatorStats struct {
-	JobsByStatus     map[JobStatus]int
-	TotalPreemptions int
-	TotalCheckpoints int
-	MaxRecoveryDurMs int64
+	JobsByStatus           map[JobStatus]int
+	TotalPreemptions       int
+	TotalCheckpoints       int
+	MaxRecoveryDurMs       int64
+	TotalObservedActiveSec float64
+	JobsWithTelemetry      int
 }
 
 type Coordinator struct {
@@ -177,6 +206,10 @@ func (c *Coordinator) AssignWorker(jobID, workerNodeID string) (JobLease, error)
 	if job.Status == StatusMigrating && !job.PreemptedAt.IsZero() {
 		job.LastRecoveryDurMs = now.Sub(job.PreemptedAt).Milliseconds()
 	}
+	if job.Telemetry != nil {
+		job.ObservedActiveSec += job.Telemetry.TrainElapsedSec
+		job.Telemetry = nil
+	}
 	job.WorkerNodeID = workerNodeID
 	job.Status = StatusRunning
 	job.LastHeartbeatAt = now
@@ -191,6 +224,13 @@ func (c *Coordinator) AssignWorker(jobID, workerNodeID string) (JobLease, error)
 }
 
 func (c *Coordinator) Heartbeat(jobID, workerNodeID string) (JobLease, error) {
+	return c.HeartbeatWithTelemetry(jobID, workerNodeID, nil)
+}
+
+// HeartbeatWithTelemetry records a worker heartbeat, optionally storing
+// worker-reported training telemetry on the lease. Negative telemetry values
+// are clamped to zero.
+func (c *Coordinator) HeartbeatWithTelemetry(jobID, workerNodeID string, tel *JobTelemetry) (JobLease, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -208,6 +248,16 @@ func (c *Coordinator) Heartbeat(jobID, workerNodeID string) (JobLease, error) {
 	now := c.now()
 	job.LastHeartbeatAt = now
 	job.UpdatedAt = now
+	if tel != nil {
+		cp := *tel
+		cp.Step = max(cp.Step, 0)
+		cp.Loss = max(cp.Loss, 0)
+		cp.StepTimeMs = max(cp.StepTimeMs, 0)
+		cp.TrainElapsedSec = max(cp.TrainElapsedSec, 0)
+		cp.CheckpointBytes = max(cp.CheckpointBytes, 0)
+		cp.ReportedAt = now
+		job.Telemetry = &cp
+	}
 	return cloneLease(job), nil
 }
 
@@ -440,6 +490,10 @@ func (c *Coordinator) Stats() CoordinatorStats {
 	for _, job := range c.jobs {
 		stats.JobsByStatus[job.Status]++
 		stats.TotalPreemptions += job.PreemptionCount
+		stats.TotalObservedActiveSec += job.ObservedTrainingSeconds()
+		if job.Telemetry != nil {
+			stats.JobsWithTelemetry++
+		}
 		if job.LastRecoveryDurMs > stats.MaxRecoveryDurMs {
 			stats.MaxRecoveryDurMs = job.LastRecoveryDurMs
 		}
@@ -453,6 +507,10 @@ func cloneLease(src *JobLease) JobLease {
 	if src.LatestCheckpoint != nil {
 		cp := *src.LatestCheckpoint
 		out.LatestCheckpoint = &cp
+	}
+	if src.Telemetry != nil {
+		t := *src.Telemetry
+		out.Telemetry = &t
 	}
 	return out
 }

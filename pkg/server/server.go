@@ -244,6 +244,11 @@ type assignWorkerRequest struct {
 	WorkerNodeID string `json:"worker_node_id"`
 }
 
+type heartbeatRequest struct {
+	WorkerNodeID string                     `json:"worker_node_id"`
+	Telemetry    *orchestrator.JobTelemetry `json:"telemetry,omitempty"`
+}
+
 type jobLeaseResponse struct {
 	JobID             string                      `json:"job_id"`
 	OrgID             string                      `json:"org_id"`
@@ -259,6 +264,8 @@ type jobLeaseResponse struct {
 	LastHeartbeatAt   *time.Time                  `json:"last_heartbeat_at,omitempty"`
 	PreemptedAt       *time.Time                  `json:"preempted_at,omitempty"`
 	LastRecoveryDurMs int64                       `json:"last_recovery_dur_ms,omitempty"`
+	Telemetry         *orchestrator.JobTelemetry  `json:"telemetry,omitempty"`
+	ObservedActiveSec float64                     `json:"observed_active_sec,omitempty"`
 }
 
 func toJobLeaseResponse(lease orchestrator.JobLease) jobLeaseResponse {
@@ -275,6 +282,8 @@ func toJobLeaseResponse(lease orchestrator.JobLease) jobLeaseResponse {
 		LatestCheckpoint:  lease.LatestCheckpoint,
 		UpdatedAt:         lease.UpdatedAt,
 		LastRecoveryDurMs: lease.LastRecoveryDurMs,
+		Telemetry:         lease.Telemetry,
+		ObservedActiveSec: lease.ObservedTrainingSeconds(),
 	}
 	if !lease.LastHeartbeatAt.IsZero() {
 		t := lease.LastHeartbeatAt
@@ -448,7 +457,7 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req assignWorkerRequest
+	var req heartbeatRequest
 	if err := decodeJSONBody(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -458,7 +467,7 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	lease, err := s.coord.Heartbeat(id, req.WorkerNodeID)
+	lease, err := s.coord.HeartbeatWithTelemetry(id, req.WorkerNodeID, req.Telemetry)
 	if err != nil {
 		writeDomainError(w, err)
 		return

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-03
+
 ### Added
 - **Job Event Timeline (`pkg/history`, `pkg/server`):** New `GET /v1/jobs/{id}/events` returns the job's retained lifecycle event series (submit, assign, checkpoint, preemption, terminal states, throttled heartbeat snapshots), oldest first, capped at 256 records/job and rebuilt on replay. Powers the console job-detail lease timeline with real events.
 - **Cost & Workload Report (`pkg/server/ui.go`):** New Report view in `/ui` — document-style, print/PDF-friendly report combining analytics summary (jobs by status, per-GPU and per-pool outcomes), forecast demand windows, and the billing ledger, with an All/24h/7d/30d history window selector.

@@ -12,9 +12,29 @@ import (
 	"github.com/creova-gif/computeharbor/pkg/orchestrator"
 )
 
+// analyticsWindow parses the optional ?window= query parameter (a Go
+// duration like "720h" or "8760h") into a recency cutoff: only history
+// records with activity at or after now-window contribute. Absent or
+// non-positive values mean all retained history.
+func analyticsWindow(r *http.Request) (time.Time, error) {
+	raw := strings.TrimSpace(r.URL.Query().Get("window"))
+	if raw == "" {
+		return time.Time{}, nil
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if d <= 0 {
+		return time.Time{}, nil
+	}
+	return time.Now().Add(-d), nil
+}
+
 // handleAnalyticsSummary returns aggregated job history analytics for the
 // requesting org: throughput, observed active compute, step timing, recovery
 // latency, and per-GPU breakdowns accumulated in the history store.
+// ?window= bounds the aggregation to jobs active within that duration.
 func (s *Server) handleAnalyticsSummary(w http.ResponseWriter, r *http.Request) {
 	orgID := strings.TrimSpace(r.Header.Get("X-Org-ID"))
 	if orgID == "" {
@@ -25,7 +45,12 @@ func (s *Server) handleAnalyticsSummary(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusServiceUnavailable, "history store is not enabled")
 		return
 	}
-	writeJSON(w, http.StatusOK, s.historyStore.Summary(orgID))
+	since, err := analyticsWindow(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid window parameter")
+		return
+	}
+	writeJSON(w, http.StatusOK, s.historyStore.SummaryWindow(orgID, since))
 }
 
 // forecastJobView is one non-terminal job with its predicted completion.
@@ -82,15 +107,23 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	since, err := analyticsWindow(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid window parameter")
+		return
+	}
+
 	var gpuStats map[string]history.GPURollup
 	var rollups map[string]history.JobRollup
 	historyEnabled := s.historyStore != nil
 	if historyEnabled {
-		sum := s.historyStore.Summary(orgID)
+		sum := s.historyStore.SummaryWindow(orgID, since)
 		gpuStats = sum.GPUBreakdown
 		rollups = make(map[string]history.JobRollup)
 		for _, j := range s.historyStore.Jobs(orgID) {
-			rollups[j.JobID] = j
+			if since.IsZero() || !j.LastSeen.Before(since) {
+				rollups[j.JobID] = j
+			}
 		}
 	}
 
@@ -215,11 +248,12 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 }
 
 // handleAnalyticsProfiles exports accumulated job history as a
-// -profiles-file-loadable document: one SKU-scoped profile per GPU with
-// observed recovery seconds, preemption rate, and sample count. SKU-scoped
-// profiles (empty provider/region) feed LookupGPU in per-GPU cost ranking
-// but never match per-pool fleet ranking, which keeps catalog constants —
-// honest degradation until per-pool telemetry attribution exists.
+// -profiles-file-loadable document: one profile per (gpu, provider,
+// region) pool bucket with observed recovery seconds, preemption rate, and
+// sample count. Labeled pools produce per-pool profiles (exact Lookup
+// match for fleet ranking and auto-placement); unlabeled pools produce
+// SKU-scoped profiles for LookupGPU. ?window= decays stale observations —
+// pass e.g. window=720h so only recently-active pools feed the ranker.
 // steps_per_sec is intentionally omitted: organic step times are
 // workload-dependent and would misrepresent pool performance.
 func (s *Server) handleAnalyticsProfiles(w http.ResponseWriter, r *http.Request) {
@@ -232,8 +266,13 @@ func (s *Server) handleAnalyticsProfiles(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusServiceUnavailable, "history store is not enabled")
 		return
 	}
+	since, err := analyticsWindow(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid window parameter")
+		return
+	}
 
-	sum := s.historyStore.Summary(orgID)
+	sum := s.historyStore.SummaryWindow(orgID, since)
 	file := cost.ProfilesFile{Profiles: []cost.PoolProfile{}}
 	// Every job lands in exactly one pool bucket: labeled nodes produce
 	// per-pool profiles (exact Lookup match for fleet ranking), unlabeled

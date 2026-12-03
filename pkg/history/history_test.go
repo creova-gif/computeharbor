@@ -2,6 +2,7 @@ package history
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -181,5 +182,51 @@ func TestCompaction(t *testing.T) {
 	}
 	if last.CurrentStep != recordsKeptPerJob+19 {
 		t.Fatalf("expected last step %d, got %d", recordsKeptPerJob+19, last.CurrentStep)
+	}
+}
+
+func TestSummaryWindowExcludesStaleJobs(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "history.jsonl")
+
+	st, err := Open(path)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatalf("open history: %v", err)
+	}
+	oldTS := time.Now().Add(-40 * 24 * time.Hour).UTC().Format(time.RFC3339Nano)
+	fmt.Fprintf(f, `{"ts":%q,"job_id":"job-old","org_id":"org-a","gpu":"nvidia-h100-80gb","status":"COMPLETED","target_steps":10,"current_step":10,"preemption_count":0,"max_preemptions":1,"updated_at":%q}`+"\n", oldTS, oldTS)
+	f.Close()
+
+	st, err = Open(path)
+	if err != nil {
+		t.Fatalf("reopen store: %v", err)
+	}
+	defer st.Close()
+
+	fresh := testLease("job-new", "org-a", orchestrator.StatusRunning)
+	if err := st.Record(fresh, "job.assigned"); err != nil {
+		t.Fatalf("record fresh: %v", err)
+	}
+
+	if got := st.Summary("org-a").TotalJobs; got != 2 {
+		t.Fatalf("unwindowed summary = %d jobs, want 2", got)
+	}
+	since := time.Now().Add(-30 * 24 * time.Hour)
+	win := st.SummaryWindow("org-a", since)
+	if win.TotalJobs != 1 {
+		t.Fatalf("30d window = %d jobs, want 1", win.TotalJobs)
+	}
+	if _, ok := win.GPUBreakdown[string(cost.GPUH100_80G)]; !ok {
+		t.Fatalf("expected h100 rollup in window, got %+v", win.GPUBreakdown)
+	}
+	if len(win.PoolBreakdown) != 1 {
+		t.Fatalf("expected 1 pool bucket in window, got %+v", win.PoolBreakdown)
 	}
 }

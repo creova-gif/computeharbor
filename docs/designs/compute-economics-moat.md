@@ -99,9 +99,12 @@ observed compute seconds.
   observed profiles), so the scheduler consumes the same cost math as
   `RankFleet`; org-owned preference and capacity heuristic preserved for
   unscored nodes.
+- Shipped addendum: profile decay/TTL — `?window=` on all analytics
+  endpoints bounds observed stats to recently-active jobs, so stale pools
+  stop feeding `-profiles-file`/`RankFleet`/auto-placement.
 - Remaining: ETA bound refinement (per-step autocorrelation),
-  profile decay/TTL, persistent worker-pool daemon (register → idle →
-  pick up auto-assignments).
+  persistent worker-pool daemon (register → idle → pick up
+  auto-assignments).
 
 ## Explicit non-goals (until demand demonstrated)
 - No GPU/cloud provisioning or capital spend.

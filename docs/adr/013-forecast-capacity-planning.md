@@ -87,6 +87,20 @@ profiles for `LookupGPU` — no double-counting since every job occupies
 exactly one bucket. Additive JSON fields; replayed history records carry
 provider/region forward.
 
+## Addendum 4: profile decay via recency window
+
+`Store.SummaryWindow(orgID, since)` restricts aggregation to jobs whose
+`LastSeen` is at or after the cutoff; `Summary` delegates with a zero
+time (all retained history). All three analytics endpoints accept
+`?window=<Go duration>` (e.g. `720h`): `/v1/analytics/summary`,
+`/v1/analytics/forecast` (history-derived `gpu_stats` and step-time
+fallbacks/rollups), and `/v1/analytics/profiles`. Operators feeding
+`-profiles-file` should export with a bounded window so stale pools stop
+influencing `RankFleet` and cost-aware auto-placement; the default
+remains all-history for backwards compatibility. This is a cliff TTL on
+job-level activity, not per-sample exponential decay — per-record series
+would be needed for the latter and is deliberately out of scope.
+
 ## Consequences
 
 - No new persistence: forecasts are computed per request from leases,

@@ -95,6 +95,7 @@ type GPURollup struct {
 	PreemptionRateH   float64 `json:"preemption_rate_h"`
 	AvgStepTimeMs     float64 `json:"avg_step_time_ms"`
 	StepTimeStdMs     float64 `json:"step_time_std_ms"`
+	StepTimeSamples   int     `json:"step_time_samples"`
 	AvgRecoveryDurMs  float64 `json:"avg_recovery_dur_ms"`
 }
 
@@ -365,6 +366,7 @@ func (s *Store) Summary(orgID string) Summary {
 				g.StepTimeStdMs = math.Sqrt(variance)
 			}
 		}
+		g.StepTimeSamples = gpuStepSampleN[gpu]
 		sum.GPUBreakdown[gpu] = g
 	}
 	if recoveryN > 0 {

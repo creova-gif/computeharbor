@@ -632,6 +632,43 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
+  /v1/analytics/profiles:
+    get:
+      tags: [Analytics]
+      summary: Export job history as a profiles-file document
+      description: >-
+        Returns accumulated job history as a document loadable directly via
+        `serve -profiles-file`: one SKU-scoped profile per GPU with observed
+        recovery seconds, preemption rate per active hour, and heartbeat
+        sample count. SKU-scoped profiles (empty provider/region) feed the
+        per-GPU cost ranking aggregation (`LookupGPU`) but never match
+        per-pool fleet ranking, which keeps catalog constants. Requires the
+        history store; 503 otherwise. `steps_per_sec` is intentionally
+        omitted because organic step times are workload-dependent.
+      operationId: getAnalyticsProfiles
+      parameters:
+        - $ref: "#/components/parameters/OrgIDHeader"
+      responses:
+        "200":
+          description: Profiles document in -profiles-file format
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfilesFile"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: History store is not enabled on this control plane
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /v1/nodes:
     post:
       tags: [Fleet]
@@ -1392,6 +1429,7 @@ components:
         - preemption_rate_h
         - avg_step_time_ms
         - step_time_std_ms
+        - step_time_samples
         - avg_recovery_dur_ms
       properties:
         jobs:
@@ -1428,6 +1466,10 @@ components:
           format: double
           minimum: 0
           description: Pooled standard deviation of reported step times across all heartbeat samples on this SKU.
+        step_time_samples:
+          type: integer
+          minimum: 0
+          description: Total heartbeat step-time samples pooled across jobs on this SKU.
         avg_recovery_dur_ms:
           type: number
           format: double
@@ -1517,6 +1559,47 @@ components:
         fits_queued:
           type: boolean
           description: True when free_units covers all queued jobs of this SKU.
+
+    PoolProfile:
+      type: object
+      required: [gpu, provider, region, samples, recovery_seconds, availability, preemption_rate_h]
+      properties:
+        gpu:
+          type: string
+        provider:
+          type: string
+          description: Empty only when region is also empty (SKU-scoped profile).
+        region:
+          type: string
+        samples:
+          type: integer
+          minimum: 0
+        recovery_seconds:
+          type: number
+          format: double
+          minimum: 0
+        availability:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        preemption_rate_h:
+          type: number
+          format: double
+          minimum: 0
+        steps_per_sec:
+          type: number
+          format: double
+          minimum: 0
+
+    ProfilesFile:
+      type: object
+      required: [profiles]
+      properties:
+        profiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/PoolProfile"
 
     DemandStats:
       type: object

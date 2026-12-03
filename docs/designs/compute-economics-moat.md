@@ -71,9 +71,9 @@ observed compute seconds.
   `RankFleet`, `RankPoolsForWorkload`, `/v1/fleet/rank`, `/v1/cost/rank`,
   `/v1/schedule` in place of catalog constants. Benchmark `--profile-out`
   emits the loadable format directly.
-- Remaining: organic preemption rates from production history feeding
-  `-profiles-file` automatically, profile decay/TTL, API exposure of
-  active profiles.
+- Remaining: profile decay/TTL, API exposure of active profiles
+  (`GET /v1/analytics/profiles` now exports history-derived profiles;
+  decay/TTL still open).
 
 ### Phase 5 — Forecasting & capacity planning ✅
 - `GET /v1/analytics/forecast` (ADR-013): per-job ETA for non-terminal
@@ -84,11 +84,15 @@ observed compute seconds.
   `preemption_rate_h`, `avg_recovery_dur_ms`) surfaced on both the forecast
   `gpu_stats` and `/v1/analytics/summary` `GPURollup`.
 - Shipped addendum: `eta_sec_upper`/`step_time_std_ms` (per-job then
-  pooled per-SKU step-time variance, mean + 1.645σ bound) and `demand`
-  submit/completion rates in trailing 1h/24h windows.
+  pooled per-SKU step-time variance, mean + 1.645σ bound), `demand`
+  submit/completion rates in trailing 1h/24h windows, and
+  `GET /v1/analytics/profiles` exporting history as a `-profiles-file`
+  document (SKU-scoped profiles feed `LookupGPU`; per-pool fleet ranking
+  still needs provider/region attribution).
 - Remaining: queue-aware placement (consume the same capacity math in the
-  scheduler), ETA bound refinement (per-step autocorrelation instead of
-  independence assumption).
+  scheduler), per-pool telemetry attribution (node labels → provider/
+  region in history records) so fleet ranking also runs on observed data,
+  ETA bound refinement (per-step autocorrelation).
 
 ## Explicit non-goals (until demand demonstrated)
 - No GPU/cloud provisioning or capital spend.

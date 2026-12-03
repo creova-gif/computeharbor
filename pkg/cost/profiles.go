@@ -22,8 +22,10 @@ var (
 
 // PoolProfile is an observed performance profile for one (gpu, provider,
 // region) pool, typically produced by the computeharbor-benchmark harness.
-// Values are blended into cost ranking in place of catalog constants when
-// Samples >= MinProfileSamples.
+// A profile with empty provider AND region is SKU-scoped: it feeds
+// LookupGPU (per-GPU ranking aggregation) but never matches the exact
+// per-pool Lookup used by fleet ranking. Values are blended into cost
+// ranking in place of catalog constants when Samples >= MinProfileSamples.
 type PoolProfile struct {
 	GPU             GPUType `json:"gpu"`
 	Provider        string  `json:"provider"`
@@ -101,8 +103,8 @@ func validateProfile(p PoolProfile) error {
 	if _, ok := defaultCatalog[p.GPU]; !ok {
 		return fmt.Errorf("%w: unknown gpu %q", ErrInvalidProfile, p.GPU)
 	}
-	if p.Provider == "" || p.Region == "" {
-		return fmt.Errorf("%w: provider and region are required", ErrInvalidProfile)
+	if (p.Provider == "") != (p.Region == "") {
+		return fmt.Errorf("%w: provider and region must both be set or both be empty", ErrInvalidProfile)
 	}
 	if p.Samples < 0 {
 		return fmt.Errorf("%w: samples cannot be negative", ErrInvalidProfile)

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/creova-gif/computeharbor/pkg/cost"
 	"github.com/creova-gif/computeharbor/pkg/history"
 	"github.com/creova-gif/computeharbor/pkg/orchestrator"
 )
@@ -211,4 +212,45 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 	sort.Slice(view.Capacity, func(i, j int) bool { return view.Capacity[i].GPU < view.Capacity[j].GPU })
 
 	writeJSON(w, http.StatusOK, view)
+}
+
+// handleAnalyticsProfiles exports accumulated job history as a
+// -profiles-file-loadable document: one SKU-scoped profile per GPU with
+// observed recovery seconds, preemption rate, and sample count. SKU-scoped
+// profiles (empty provider/region) feed LookupGPU in per-GPU cost ranking
+// but never match per-pool fleet ranking, which keeps catalog constants —
+// honest degradation until per-pool telemetry attribution exists.
+// steps_per_sec is intentionally omitted: organic step times are
+// workload-dependent and would misrepresent pool performance.
+func (s *Server) handleAnalyticsProfiles(w http.ResponseWriter, r *http.Request) {
+	orgID := strings.TrimSpace(r.Header.Get("X-Org-ID"))
+	if orgID == "" {
+		writeError(w, http.StatusForbidden, "X-Org-ID header is required")
+		return
+	}
+	if s.historyStore == nil {
+		writeError(w, http.StatusServiceUnavailable, "history store is not enabled")
+		return
+	}
+
+	sum := s.historyStore.Summary(orgID)
+	file := cost.ProfilesFile{Profiles: []cost.PoolProfile{}}
+	for gpu, g := range sum.GPUBreakdown {
+		if g.StepTimeSamples < cost.MinProfileSamples {
+			continue
+		}
+		file.Profiles = append(file.Profiles, cost.PoolProfile{
+			GPU:             cost.GPUType(gpu),
+			Samples:         g.StepTimeSamples,
+			RecoverySeconds: g.AvgRecoveryDurMs / 1000.0,
+			// Availability is unused by LookupGPU and per-pool Lookup
+			// never matches SKU-scoped profiles; 1.0 is a neutral placeholder.
+			Availability:    1.0,
+			PreemptionRateH: g.PreemptionRateH,
+		})
+	}
+	sort.Slice(file.Profiles, func(i, j int) bool {
+		return file.Profiles[i].GPU < file.Profiles[j].GPU
+	})
+	writeJSON(w, http.StatusOK, file)
 }

@@ -50,6 +50,7 @@ func (c *Coordinator) BillingSummary(orgID string, feeFraction float64) (Billing
 	}
 
 	var totalOnDemand, totalSpot, totalFee, totalNetSavings float64
+	var rawOnDemand, rawNetCustomer float64
 	for _, job := range jobs {
 		if job.Status == StatusCompleted {
 			summary.CompletedJobs++
@@ -92,6 +93,8 @@ func (c *Coordinator) BillingSummary(orgID string, feeFraction float64) (Billing
 		totalSpot += est.RawSpotCostUSD
 		totalFee += est.PlatformFeeUSD
 		totalNetSavings += est.OnDemandCostUSD - est.NetCustomerCostUSD
+		rawOnDemand += est.OnDemandCostUSDRaw
+		rawNetCustomer += est.NetCustomerCostUSDRaw
 	}
 
 	summary.EstimatedOnDemandUSD = round4(totalOnDemand)
@@ -99,7 +102,11 @@ func (c *Coordinator) BillingSummary(orgID string, feeFraction float64) (Billing
 	summary.PlatformFeeUSD = round4(totalFee)
 	summary.NetSavingsUSD = round4(totalNetSavings)
 	summary.ObservedActiveSec = round4(summary.ObservedActiveSec)
-	if totalOnDemand > 0 {
+	// Prefer unrounded per-job costs: rounded fields collapse sub-cent jobs
+	// (fast synthetic workloads) to zero and would zero out the fraction.
+	if rawOnDemand > 0 {
+		summary.NetSavingsFraction = round4((rawOnDemand - rawNetCustomer) / rawOnDemand)
+	} else if totalOnDemand > 0 {
 		summary.NetSavingsFraction = round4(totalNetSavings / totalOnDemand)
 	}
 

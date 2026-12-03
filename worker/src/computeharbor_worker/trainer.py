@@ -5,6 +5,7 @@ import hashlib
 import random
 import signal
 import sys
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -49,11 +50,18 @@ class PreemptionSignalGuard:
         self.signal_received = signum
 
     def __enter__(self) -> PreemptionSignalGuard:
+        # signal.signal only works on the main thread; in worker-pool job
+        # threads the guard degrades to a no-op (preempt_requested can still
+        # be set programmatically by callers/tests).
+        if threading.current_thread() is not threading.main_thread():
+            return self
         self._prev_sigterm = signal.signal(signal.SIGTERM, self._handle)
         self._prev_sigint = signal.signal(signal.SIGINT, self._handle)
         return self
 
     def __exit__(self, *_args: object) -> None:
+        if threading.current_thread() is not threading.main_thread():
+            return
         if self._prev_sigterm is not None:
             signal.signal(signal.SIGTERM, self._prev_sigterm)
         if self._prev_sigint is not None:

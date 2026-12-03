@@ -45,6 +45,8 @@ type Record struct {
 	JobID             string    `json:"job_id"`
 	OrgID             string    `json:"org_id"`
 	GPU               string    `json:"gpu"`
+	Provider          string    `json:"provider,omitempty"`
+	Region            string    `json:"region,omitempty"`
 	Status            string    `json:"status"`
 	WorkerNodeID      string    `json:"worker_node_id,omitempty"`
 	TargetSteps       int       `json:"target_steps"`
@@ -73,15 +75,16 @@ type JobRollup struct {
 
 // Summary aggregates per-org job history for the analytics endpoint.
 type Summary struct {
-	OrgID                  string               `json:"org_id"`
-	TotalJobs              int                  `json:"total_jobs"`
-	JobsByStatus           map[string]int       `json:"jobs_by_status"`
-	TotalSteps             int                  `json:"total_steps"`
-	TotalPreemptions       int                  `json:"total_preemptions"`
-	TotalObservedActiveSec float64              `json:"total_observed_active_sec"`
-	AvgStepTimeMs          float64              `json:"avg_step_time_ms"`
-	AvgRecoveryDurMs       float64              `json:"avg_recovery_dur_ms"`
-	GPUBreakdown           map[string]GPURollup `json:"gpu_breakdown"`
+	OrgID                  string                `json:"org_id"`
+	TotalJobs              int                   `json:"total_jobs"`
+	JobsByStatus           map[string]int        `json:"jobs_by_status"`
+	TotalSteps             int                   `json:"total_steps"`
+	TotalPreemptions       int                   `json:"total_preemptions"`
+	TotalObservedActiveSec float64               `json:"total_observed_active_sec"`
+	AvgStepTimeMs          float64               `json:"avg_step_time_ms"`
+	AvgRecoveryDurMs       float64               `json:"avg_recovery_dur_ms"`
+	GPUBreakdown           map[string]GPURollup  `json:"gpu_breakdown"`
+	PoolBreakdown          map[string]PoolRollup `json:"pool_breakdown"`
 }
 
 // GPURollup aggregates job outcomes per GPU SKU.
@@ -97,6 +100,15 @@ type GPURollup struct {
 	StepTimeStdMs     float64 `json:"step_time_std_ms"`
 	StepTimeSamples   int     `json:"step_time_samples"`
 	AvgRecoveryDurMs  float64 `json:"avg_recovery_dur_ms"`
+}
+
+// PoolRollup is a GPURollup attributed to a specific (gpu, provider, region)
+// pool via worker node labels, used for per-pool observed statistics.
+type PoolRollup struct {
+	GPU      string `json:"gpu"`
+	Provider string `json:"provider"`
+	Region   string `json:"region"`
+	GPURollup
 }
 
 // EventRecord is a lifecycle event retained for demand time-series queries.
@@ -216,6 +228,13 @@ func (s *Store) apply(rec Record) {
 // (e.g. "job.submitted") or "" for plain heartbeats, which are throttled to
 // at most one record per heartbeatMinInterval per job.
 func (s *Store) Record(lease orchestrator.JobLease, event string) error {
+	return s.RecordPool(lease, event, "", "")
+}
+
+// RecordPool is Record with pool attribution: provider/region resolved from
+// the worker node's labels, used for per-pool observed statistics. Empty
+// strings mean the job ran on an unlabeled or unknown node.
+func (s *Store) RecordPool(lease orchestrator.JobLease, event, provider, region string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -232,6 +251,8 @@ func (s *Store) Record(lease orchestrator.JobLease, event string) error {
 		JobID:             lease.JobID,
 		OrgID:             lease.OrgID,
 		GPU:               string(lease.GPU),
+		Provider:          provider,
+		Region:            region,
 		Status:            string(lease.Status),
 		WorkerNodeID:      lease.WorkerNodeID,
 		TargetSteps:       lease.TargetSteps,
@@ -287,87 +308,131 @@ func (s *Store) Jobs(orgID string) []JobRollup {
 	return out
 }
 
+// bucketAcc accumulates GPURollup statistics for one aggregation key
+// (a GPU SKU or a gpu|provider|region pool) including the auxiliary sums
+// needed for averages, stddev, and rates.
+type bucketAcc struct {
+	g             GPURollup
+	stepLatestSum float64
+	stepLatestN   int
+	sampSum       float64
+	sampSq        float64
+	sampN         int
+	recSum        float64
+	recN          int
+}
+
+func (b *bucketAcc) add(j JobRollup) {
+	b.g.Jobs++
+	b.g.TotalSteps += j.CurrentStep
+	b.g.Preemptions += j.PreemptionCount
+	b.g.ObservedActiveSec += j.ObservedActiveSec
+	switch j.Status {
+	case string(orchestrator.StatusCompleted):
+		b.g.Completed++
+	case string(orchestrator.StatusFailed):
+		b.g.Failed++
+	}
+	if j.StepTimeMs > 0 {
+		b.stepLatestSum += j.StepTimeMs
+		b.stepLatestN++
+	}
+	if j.StepTimeSamples > 0 {
+		b.sampSum += j.StepTimeMsSum
+		b.sampSq += j.StepTimeMsSqSum
+		b.sampN += j.StepTimeSamples
+	}
+	if j.LastRecoveryDurMs > 0 {
+		b.recSum += float64(j.LastRecoveryDurMs)
+		b.recN++
+	}
+}
+
+func (b *bucketAcc) finalize() GPURollup {
+	g := b.g
+	if b.stepLatestN > 0 {
+		g.AvgStepTimeMs = b.stepLatestSum / float64(b.stepLatestN)
+	}
+	if b.sampN > 1 {
+		mean := b.sampSum / float64(b.sampN)
+		if variance := b.sampSq/float64(b.sampN) - mean*mean; variance > 0 {
+			g.StepTimeStdMs = math.Sqrt(variance)
+		}
+	}
+	g.StepTimeSamples = b.sampN
+	if g.ObservedActiveSec > 0 {
+		g.PreemptionRateH = float64(g.Preemptions) / (g.ObservedActiveSec / 3600.0)
+	}
+	if b.recN > 0 {
+		g.AvgRecoveryDurMs = b.recSum / float64(b.recN)
+	}
+	return g
+}
+
+// poolKey identifies a (gpu, provider, region) pool bucket. Provider and
+// region may be empty for jobs on unlabeled nodes.
+func poolKey(gpu, provider, region string) string {
+	return gpu + "|" + provider + "|" + region
+}
+
+func poolAccFor(m map[string]*bucketAcc, key string) *bucketAcc {
+	b, ok := m[key]
+	if !ok {
+		b = &bucketAcc{}
+		m[key] = b
+	}
+	return b
+}
+
 // Summary aggregates the latest-per-job rollups for orgID.
 func (s *Store) Summary(orgID string) Summary {
 	jobs := s.Jobs(orgID)
 	sum := Summary{
-		OrgID:        orgID,
-		TotalJobs:    len(jobs),
-		JobsByStatus: make(map[string]int),
-		GPUBreakdown: make(map[string]GPURollup),
+		OrgID:         orgID,
+		TotalJobs:     len(jobs),
+		JobsByStatus:  make(map[string]int),
+		GPUBreakdown:  make(map[string]GPURollup),
+		PoolBreakdown: make(map[string]PoolRollup),
 	}
 
 	var stepTimeSum, stepTimeN, recoverySum, recoveryN float64
-	gpuStepTimeSum := make(map[string]float64)
-	gpuStepTimeN := make(map[string]int)
-	gpuStepSqSum := make(map[string]float64)
-	gpuStepSampleN := make(map[string]int)
-	gpuStepSampleSum := make(map[string]float64)
-	gpuRecoverySum := make(map[string]float64)
-	gpuRecoveryN := make(map[string]int)
+	gpuAcc := make(map[string]*bucketAcc)
+	poolAcc := make(map[string]*bucketAcc)
 	for _, j := range jobs {
 		sum.JobsByStatus[j.Status]++
 		sum.TotalSteps += j.CurrentStep
 		sum.TotalPreemptions += j.PreemptionCount
 		sum.TotalObservedActiveSec += j.ObservedActiveSec
 
-		gpu := sum.GPUBreakdown[j.GPU]
-		gpu.Jobs++
-		gpu.TotalSteps += j.CurrentStep
-		gpu.Preemptions += j.PreemptionCount
-		gpu.ObservedActiveSec += j.ObservedActiveSec
-		switch j.Status {
-		case string(orchestrator.StatusCompleted):
-			gpu.Completed++
-		case string(orchestrator.StatusFailed):
-			gpu.Failed++
-		}
+		poolAccFor(gpuAcc, j.GPU).add(j)
+		pk := poolKey(j.GPU, j.Provider, j.Region)
+		pa := poolAccFor(poolAcc, pk)
+		pa.add(j)
+
 		if j.StepTimeMs > 0 {
 			stepTimeSum += j.StepTimeMs
 			stepTimeN++
-			gpuStepTimeSum[j.GPU] += j.StepTimeMs
-			gpuStepTimeN[j.GPU]++
-		}
-		if j.StepTimeSamples > 0 {
-			gpuStepSampleSum[j.GPU] += j.StepTimeMsSum
-			gpuStepSqSum[j.GPU] += j.StepTimeMsSqSum
-			gpuStepSampleN[j.GPU] += j.StepTimeSamples
 		}
 		if j.LastRecoveryDurMs > 0 {
 			recoverySum += float64(j.LastRecoveryDurMs)
 			recoveryN++
-			gpuRecoverySum[j.GPU] += float64(j.LastRecoveryDurMs)
-			gpuRecoveryN[j.GPU]++
 		}
-		sum.GPUBreakdown[j.GPU] = gpu
 	}
 
 	if stepTimeN > 0 {
 		sum.AvgStepTimeMs = stepTimeSum / stepTimeN
 	}
-	for gpu, n := range gpuStepTimeN {
-		if n > 0 {
-			g := sum.GPUBreakdown[gpu]
-			g.AvgStepTimeMs = gpuStepTimeSum[gpu] / float64(n)
-			sum.GPUBreakdown[gpu] = g
-		}
+	for gpu, acc := range gpuAcc {
+		sum.GPUBreakdown[gpu] = acc.finalize()
 	}
-	for gpu, g := range sum.GPUBreakdown {
-		if g.ObservedActiveSec > 0 {
-			g.PreemptionRateH = float64(g.Preemptions) / (g.ObservedActiveSec / 3600.0)
+	for pk, acc := range poolAcc {
+		parts := strings.SplitN(pk, "|", 3)
+		sum.PoolBreakdown[pk] = PoolRollup{
+			GPU:       parts[0],
+			Provider:  parts[1],
+			Region:    parts[2],
+			GPURollup: acc.finalize(),
 		}
-		if n := gpuRecoveryN[gpu]; n > 0 {
-			g.AvgRecoveryDurMs = gpuRecoverySum[gpu] / float64(n)
-		}
-		if n := gpuStepSampleN[gpu]; n > 1 {
-			mean := gpuStepSampleSum[gpu] / float64(n)
-			variance := gpuStepSqSum[gpu]/float64(n) - mean*mean
-			if variance > 0 {
-				g.StepTimeStdMs = math.Sqrt(variance)
-			}
-		}
-		g.StepTimeSamples = gpuStepSampleN[gpu]
-		sum.GPUBreakdown[gpu] = g
 	}
 	if recoveryN > 0 {
 		sum.AvgRecoveryDurMs = recoverySum / recoveryN

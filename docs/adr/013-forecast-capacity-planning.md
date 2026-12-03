@@ -70,6 +70,23 @@ step times are workload-dependent and would misrepresent pool performance.
 `GPURollup` gained `step_time_samples` (pooled heartbeat count) as the
 profile `samples` value.
 
+## Addendum 3: per-pool telemetry attribution
+
+`Summary.PoolBreakdown` attributes every job to a `(gpu, provider, region)`
+pool resolved from the worker node's `provider`/`region` labels at record
+time (`Coordinator.NodePool` + `Store.RecordPool`; `Record` delegates with
+empty labels for compatibility). Worker daemon gains `--node-labels
+k=v,...` / `COMPUTEHARBOR_NODE_LABELS` passed to `register_node`; the
+benchmark CLI already sent these labels. Aggregation was refactored onto a
+shared `bucketAcc` so `GPUBreakdown` and `PoolBreakdown` compute identical
+statistics — unlabeled nodes land in `gpu||` buckets (SKU-scoped).
+`/v1/analytics/profiles` now emits one profile per pool bucket: labeled
+pools produce per-pool `PoolProfile`s that exact-match `ProfileSet.Lookup`
+(fleet ranking on measured data), unlabeled pools produce SKU-scoped
+profiles for `LookupGPU` — no double-counting since every job occupies
+exactly one bucket. Additive JSON fields; replayed history records carry
+provider/region forward.
+
 ## Consequences
 
 - No new persistence: forecasts are computed per request from leases,

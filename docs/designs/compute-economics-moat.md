@@ -89,10 +89,14 @@ observed compute seconds.
   `GET /v1/analytics/profiles` exporting history as a `-profiles-file`
   document (SKU-scoped profiles feed `LookupGPU`; per-pool fleet ranking
   still needs provider/region attribution).
+- Shipped addendum: per-pool telemetry attribution — history records carry
+  `provider`/`region` from worker node labels (`--node-labels` /
+  `COMPUTEHARBOR_NODE_LABELS` on the daemon), `pool_breakdown` on
+  `/v1/analytics/summary`, and per-pool profiles in the export so
+  `RankFleet` runs on measured data too.
 - Remaining: queue-aware placement (consume the same capacity math in the
-  scheduler), per-pool telemetry attribution (node labels → provider/
-  region in history records) so fleet ranking also runs on observed data,
-  ETA bound refinement (per-step autocorrelation).
+  scheduler), ETA bound refinement (per-step autocorrelation),
+  profile decay/TTL.
 
 ## Explicit non-goals (until demand demonstrated)
 - No GPU/cloud provisioning or capital spend.

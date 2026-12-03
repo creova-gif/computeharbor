@@ -1381,6 +1381,7 @@ components:
         - avg_step_time_ms
         - avg_recovery_dur_ms
         - gpu_breakdown
+        - pool_breakdown
       properties:
         org_id:
           type: string
@@ -1416,6 +1417,27 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/GPURollup"
+        pool_breakdown:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/PoolRollup"
+          description: Per-pool rollups keyed by "gpu|provider|region" from worker node labels. Unlabeled nodes aggregate under empty provider/region.
+
+    PoolRollup:
+      type: object
+      required:
+        - gpu
+        - provider
+        - region
+      properties:
+        gpu:
+          type: string
+        provider:
+          type: string
+        region:
+          type: string
+      allOf:
+        - $ref: "#/components/schemas/GPURollup"
 
     GPURollup:
       type: object

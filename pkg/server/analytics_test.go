@@ -327,6 +327,42 @@ func TestAnalyticsProfilesEndpoint(t *testing.T) {
 		}
 	}
 
+	// A second job on a pool-labeled node produces a per-pool profile.
+	reg := httptest.NewRequest(http.MethodPost, "/v1/nodes", strings.NewReader(
+		`{"node_id":"node-p2","org_id":"org-a","gpus":[{"gpu":"nvidia-a100-80gb","count":1}],"labels":{"provider":"aws","region":"us-east-1"}}`))
+	reg.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, reg)
+	if rec.Code != http.StatusCreated && rec.Code != http.StatusOK {
+		t.Fatalf("register node: %d %s", rec.Code, rec.Body.String())
+	}
+	submit := httptest.NewRequest(http.MethodPost, "/v1/jobs", strings.NewReader(
+		`{"job_id":"job-p2","org_id":"org-a","gpu":"nvidia-a100-80gb","target_steps":10,"max_preemptions":1}`))
+	submit.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, submit)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("submit2: %d %s", rec.Code, rec.Body.String())
+	}
+	assign := httptest.NewRequest(http.MethodPost, "/v1/jobs/job-p2/assign",
+		strings.NewReader(`{"worker_node_id":"node-p2"}`))
+	assign.Header.Set("Content-Type", "application/json")
+	assign.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, assign)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("assign2: %d %s", rec.Code, rec.Body.String())
+	}
+	hb := httptest.NewRequest(http.MethodPost, "/v1/jobs/job-p2/heartbeat",
+		strings.NewReader(`{"worker_node_id":"node-p2","telemetry":{"step":7,"step_time_ms":700,"train_elapsed_sec":4.9}}`))
+	hb.Header.Set("Content-Type", "application/json")
+	hb.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, hb)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("heartbeat2: %d %s", rec.Code, rec.Body.String())
+	}
+
 	req = httptest.NewRequest(http.MethodGet, "/v1/analytics/profiles", nil)
 	req.Header.Set("X-Org-ID", "org-a")
 	rec = httptest.NewRecorder()
@@ -352,10 +388,27 @@ func TestAnalyticsProfilesEndpoint(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &file); err != nil {
 		t.Fatalf("decode profiles file: %v", err)
 	}
-	if len(file.Profiles) != 1 || file.Profiles[0].GPU != cost.GPUA100_80G || file.Profiles[0].Samples < 1 {
-		t.Fatalf("unexpected profiles: %+v", file.Profiles)
+	if len(file.Profiles) != 2 {
+		t.Fatalf("expected SKU + pool profiles, got %+v", file.Profiles)
 	}
-	if file.Profiles[0].Provider != "" || file.Profiles[0].Region != "" {
-		t.Fatalf("expected SKU-scoped profile, got %+v", file.Profiles[0])
+	var sku, pool *cost.PoolProfile
+	for i := range file.Profiles {
+		p := &file.Profiles[i]
+		if p.Provider == "" && p.Region == "" {
+			sku = p
+		} else {
+			pool = p
+		}
+	}
+	if sku == nil || sku.GPU != cost.GPUA100_80G || sku.Samples < 1 {
+		t.Fatalf("missing SKU-scoped profile: %+v", file.Profiles)
+	}
+	if pool == nil || pool.GPU != cost.GPUA100_80G ||
+		pool.Provider != "aws" || pool.Region != "us-east-1" {
+		t.Fatalf("missing per-pool profile: %+v", file.Profiles)
+	}
+	// The per-pool profile must exact-match fleet Lookup for its pool.
+	if _, ok := set.Lookup(pool.GPU, pool.Provider, pool.Region); !ok {
+		t.Fatalf("expected exact pool Lookup match, got %+v", set.Profiles())
 	}
 }

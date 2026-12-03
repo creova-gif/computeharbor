@@ -602,6 +602,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /v1/analytics/forecast:
+    get:
+      tags: [Analytics]
+      summary: Forecast job ETAs and fleet capacity for an organization
+      description: >-
+        Capacity-planning view combining live leases and the fleet registry
+        with accumulated job history. Returns per-job ETA predictions for
+        non-terminal jobs (measured step time preferred, historical per-SKU
+        average as fallback), per-SKU queue-depth answers (queued/active jobs
+        vs free units on non-stale nodes), and observed per-GPU interruption
+        statistics when the history store is enabled. Works without history;
+        `gpu_stats` is then omitted and `history_enabled` is false.
+      operationId: getAnalyticsForecast
+      parameters:
+        - $ref: "#/components/parameters/OrgIDHeader"
+      responses:
+        "200":
+          description: Job forecasts and capacity answers
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsForecast"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
   /v1/nodes:
     post:
       tags: [Fleet]
@@ -1357,8 +1387,11 @@ components:
         - completed
         - failed
         - total_steps
+        - preemptions
         - observed_active_sec
+        - preemption_rate_h
         - avg_step_time_ms
+        - avg_recovery_dur_ms
       properties:
         jobs:
           type: integer
@@ -1372,14 +1405,128 @@ components:
         total_steps:
           type: integer
           minimum: 0
+        preemptions:
+          type: integer
+          minimum: 0
+          description: Total preemption events observed across jobs on this SKU.
         observed_active_sec:
           type: number
           format: double
           minimum: 0
+        preemption_rate_h:
+          type: number
+          format: double
+          minimum: 0
+          description: Observed preemptions per observed active hour on this SKU.
         avg_step_time_ms:
           type: number
           format: double
           minimum: 0
+        avg_recovery_dur_ms:
+          type: number
+          format: double
+          minimum: 0
+
+    ForecastJob:
+      type: object
+      required:
+        - job_id
+        - gpu
+        - status
+        - current_step
+        - target_steps
+        - remaining_steps
+        - preemption_count
+        - observed_active_sec
+      properties:
+        job_id:
+          type: string
+        gpu:
+          type: string
+        status:
+          type: string
+          enum: [QUEUED, RUNNING, CHECKPOINTING, MIGRATING]
+        worker_node_id:
+          type: string
+        current_step:
+          type: integer
+          minimum: 0
+          description: Furthest reported progress (checkpoint step or live telemetry step).
+        target_steps:
+          type: integer
+          minimum: 0
+        remaining_steps:
+          type: integer
+          minimum: 0
+        step_time_ms:
+          type: number
+          format: double
+          description: Step time used for the ETA (measured telemetry or historical average).
+        step_time_source:
+          type: string
+          enum: [measured, historical]
+        eta_sec:
+          type: number
+          format: double
+          nullable: true
+          description: Predicted seconds until target_steps, absent for QUEUED jobs or when no step time is known.
+        predicted_total_sec:
+          type: number
+          format: double
+          nullable: true
+          description: Observed active seconds plus ETA.
+        preemption_count:
+          type: integer
+          minimum: 0
+        observed_active_sec:
+          type: number
+          format: double
+          minimum: 0
+
+    CapacitySKU:
+      type: object
+      required: [gpu, queued_jobs, active_jobs, free_units, fits_queued]
+      properties:
+        gpu:
+          type: string
+        queued_jobs:
+          type: integer
+          minimum: 0
+        active_jobs:
+          type: integer
+          minimum: 0
+        free_units:
+          type: integer
+          minimum: 0
+          description: Free GPU units across non-stale nodes visible to the org.
+        fits_queued:
+          type: boolean
+          description: True when free_units covers all queued jobs of this SKU.
+
+    AnalyticsForecast:
+      type: object
+      required: [org_id, generated_at, jobs, capacity, history_enabled]
+      properties:
+        org_id:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForecastJob"
+        capacity:
+          type: array
+          items:
+            $ref: "#/components/schemas/CapacitySKU"
+        gpu_stats:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/GPURollup"
+          description: Per-GPU observed statistics from job history; omitted when history is disabled.
+        history_enabled:
+          type: boolean
 
     BarrierRequest:
       type: object

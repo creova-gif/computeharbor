@@ -83,8 +83,11 @@ type GPURollup struct {
 	Completed         int     `json:"completed"`
 	Failed            int     `json:"failed"`
 	TotalSteps        int     `json:"total_steps"`
+	Preemptions       int     `json:"preemptions"`
 	ObservedActiveSec float64 `json:"observed_active_sec"`
+	PreemptionRateH   float64 `json:"preemption_rate_h"`
 	AvgStepTimeMs     float64 `json:"avg_step_time_ms"`
+	AvgRecoveryDurMs  float64 `json:"avg_recovery_dur_ms"`
 }
 
 // Store appends lease snapshots to a JSONL file and maintains a latest-per-job
@@ -262,6 +265,8 @@ func (s *Store) Summary(orgID string) Summary {
 	var stepTimeSum, stepTimeN, recoverySum, recoveryN float64
 	gpuStepTimeSum := make(map[string]float64)
 	gpuStepTimeN := make(map[string]int)
+	gpuRecoverySum := make(map[string]float64)
+	gpuRecoveryN := make(map[string]int)
 	for _, j := range jobs {
 		sum.JobsByStatus[j.Status]++
 		sum.TotalSteps += j.CurrentStep
@@ -271,6 +276,7 @@ func (s *Store) Summary(orgID string) Summary {
 		gpu := sum.GPUBreakdown[j.GPU]
 		gpu.Jobs++
 		gpu.TotalSteps += j.CurrentStep
+		gpu.Preemptions += j.PreemptionCount
 		gpu.ObservedActiveSec += j.ObservedActiveSec
 		switch j.Status {
 		case string(orchestrator.StatusCompleted):
@@ -287,6 +293,8 @@ func (s *Store) Summary(orgID string) Summary {
 		if j.LastRecoveryDurMs > 0 {
 			recoverySum += float64(j.LastRecoveryDurMs)
 			recoveryN++
+			gpuRecoverySum[j.GPU] += float64(j.LastRecoveryDurMs)
+			gpuRecoveryN[j.GPU]++
 		}
 		sum.GPUBreakdown[j.GPU] = gpu
 	}
@@ -300,6 +308,15 @@ func (s *Store) Summary(orgID string) Summary {
 			g.AvgStepTimeMs = gpuStepTimeSum[gpu] / float64(n)
 			sum.GPUBreakdown[gpu] = g
 		}
+	}
+	for gpu, g := range sum.GPUBreakdown {
+		if g.ObservedActiveSec > 0 {
+			g.PreemptionRateH = float64(g.Preemptions) / (g.ObservedActiveSec / 3600.0)
+		}
+		if n := gpuRecoveryN[gpu]; n > 0 {
+			g.AvgRecoveryDurMs = gpuRecoverySum[gpu] / float64(n)
+		}
+		sum.GPUBreakdown[gpu] = g
 	}
 	if recoveryN > 0 {
 		sum.AvgRecoveryDurMs = recoverySum / recoveryN

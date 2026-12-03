@@ -5,9 +5,12 @@ import os
 import signal
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from computeharbor_worker.client import ControlPlaneClient, ControlPlaneError
+from computeharbor_worker.gpu_probe import GpuTelemetryProbe
 from computeharbor_worker.models import LoRAConfig
 from computeharbor_worker.preemption import MetadataPreemptionWatcher, MetadataProvider
 from computeharbor_worker.storage import CheckpointStore, LocalMirrorObjectStore
@@ -20,11 +23,13 @@ def _heartbeat_loop(
     worker_node_id: str,
     interval_sec: float,
     stop_event: threading.Event,
+    telemetry_fn: Callable[[], dict[str, Any] | None] | None = None,
 ) -> None:
     """Send periodic worker heartbeats until stop_event is signaled."""
     while not stop_event.wait(interval_sec):
         try:
-            client.heartbeat(job_id, worker_node_id)
+            telemetry = telemetry_fn() if telemetry_fn is not None else None
+            client.heartbeat(job_id, worker_node_id, telemetry=telemetry)
         except (ControlPlaneError, OSError):
             if stop_event.is_set():
                 return
@@ -47,6 +52,7 @@ def run_worker_daemon(
     metadata_poll_sec: float = 0.5,
     max_checkpoints: int = 5,
     api_key: str | None = None,
+    gpu_telemetry: bool = False,
 ) -> RunResult:
     """Assign this worker to a job, stream heartbeats, train, and commit checkpoints."""
     if api_key is not None:
@@ -54,10 +60,28 @@ def run_worker_daemon(
     ckpt_dir = Path(checkpoint_dir)
     client.assign_worker(job_id, worker_node_id)
 
+    trainer = LoRATrainer(
+        job_id=job_id,
+        config=config or LoRAConfig(),
+        checkpoint_dir=ckpt_dir,
+        remote_store=remote_store,
+        max_checkpoints=max_checkpoints,
+    )
+
+    gpu_probe = GpuTelemetryProbe() if gpu_telemetry else None
+
+    def _telemetry() -> dict[str, Any]:
+        snap = trainer.telemetry_snapshot()
+        if gpu_probe is not None:
+            gpu = gpu_probe.query()
+            if gpu is not None:
+                snap.update(gpu)
+        return snap
+
     stop_event = threading.Event()
     hb_thread = threading.Thread(
         target=_heartbeat_loop,
-        args=(client, job_id, worker_node_id, heartbeat_interval_sec, stop_event),
+        args=(client, job_id, worker_node_id, heartbeat_interval_sec, stop_event, _telemetry),
         name=f"heartbeat-{job_id}-{worker_node_id}",
         daemon=True,
     )
@@ -74,13 +98,6 @@ def run_worker_daemon(
         watcher.start()
 
     try:
-        trainer = LoRATrainer(
-            job_id=job_id,
-            config=config or LoRAConfig(),
-            checkpoint_dir=ckpt_dir,
-            remote_store=remote_store,
-            max_checkpoints=max_checkpoints,
-        )
         result = trainer.train(
             target_steps=target_steps,
             step_delay_sec=step_delay_sec,
@@ -133,6 +150,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--metadata-poll-sec", type=float, default=0.5)
     parser.add_argument("--max-checkpoints", type=int, default=5)
     parser.add_argument("--api-key", default=None)
+    parser.add_argument(
+        "--gpu-telemetry",
+        action="store_true",
+        default=os.environ.get("COMPUTEHARBOR_GPU_TELEMETRY") == "1",
+        help="Report GPU utilization/memory metrics via nvidia-smi in heartbeats",
+    )
     args = parser.parse_args(argv)
 
     remote_store: CheckpointStore | None = (
@@ -158,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         metadata_url=args.metadata_url,
         metadata_poll_sec=args.metadata_poll_sec,
         max_checkpoints=args.max_checkpoints,
+        gpu_telemetry=args.gpu_telemetry,
     )
     output_json = result.summary.model_dump_json(indent=2)
     if args.summary_out:

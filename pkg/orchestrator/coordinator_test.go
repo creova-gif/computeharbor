@@ -498,3 +498,82 @@ func TestReapStaleLeasesHealthyNoAlloc(t *testing.T) {
 		t.Fatalf("emitted %d events on healthy fleet, want 0", len(sink.events)-sinkBefore)
 	}
 }
+
+func TestHeartbeatTelemetryAndObservedActiveSeconds(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	coord := NewCoordinator().WithClock(func() time.Time { return now })
+
+	if _, err := coord.SubmitJob("job-tel", "org-1", cost.GPUL4, 100, 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.AssignWorker("job-tel", "w1"); err != nil {
+		t.Fatal(err)
+	}
+
+	util := 87.5
+	tel := &JobTelemetry{
+		Step:            12,
+		Loss:            0.31,
+		StepTimeMs:      845.2,
+		TrainElapsedSec: 10.0,
+		CheckpointBytes: 4096,
+		GPUUtilPct:      &util,
+	}
+	lease, err := coord.HeartbeatWithTelemetry("job-tel", "w1", tel)
+	if err != nil {
+		t.Fatalf("HeartbeatWithTelemetry: %v", err)
+	}
+	if lease.Telemetry == nil {
+		t.Fatal("expected telemetry on lease")
+	}
+	if lease.Telemetry.Step != 12 || lease.Telemetry.TrainElapsedSec != 10.0 {
+		t.Fatalf("unexpected telemetry: %+v", lease.Telemetry)
+	}
+	if !lease.Telemetry.ReportedAt.Equal(now) {
+		t.Fatalf("ReportedAt = %v, want %v", lease.Telemetry.ReportedAt, now)
+	}
+	if got := lease.ObservedTrainingSeconds(); got != 10.0 {
+		t.Fatalf("ObservedTrainingSeconds = %v, want 10.0", got)
+	}
+
+	// Simulate preemption -> migration -> reassignment: attempt-1 elapsed folds
+	// into ObservedActiveSec and telemetry resets for the new attempt.
+	if _, err := coord.NotifySIGTERM("job-tel"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.CommitCheckpoint("job-tel", CheckpointRef{Step: 12}); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Minute)
+	reassigned, err := coord.AssignWorker("job-tel", "w2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reassigned.Telemetry != nil {
+		t.Fatal("expected telemetry cleared on reassignment")
+	}
+	if reassigned.ObservedActiveSec != 10.0 {
+		t.Fatalf("ObservedActiveSec = %v, want 10.0", reassigned.ObservedActiveSec)
+	}
+	if got := reassigned.ObservedTrainingSeconds(); got != 10.0 {
+		t.Fatalf("ObservedTrainingSeconds after reassign = %v, want 10.0", got)
+	}
+
+	// New attempt telemetry accumulates on top of folded time.
+	tel2 := &JobTelemetry{Step: 20, TrainElapsedSec: 4.0}
+	lease, err = coord.HeartbeatWithTelemetry("job-tel", "w2", tel2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := lease.ObservedTrainingSeconds(); got != 14.0 {
+		t.Fatalf("ObservedTrainingSeconds = %v, want 14.0", got)
+	}
+
+	stats := coord.Stats()
+	if stats.JobsWithTelemetry != 1 {
+		t.Fatalf("JobsWithTelemetry = %d, want 1", stats.JobsWithTelemetry)
+	}
+	if stats.TotalObservedActiveSec != 14.0 {
+		t.Fatalf("TotalObservedActiveSec = %v, want 14.0", stats.TotalObservedActiveSec)
+	}
+}

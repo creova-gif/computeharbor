@@ -135,7 +135,7 @@ docker compose up --build
 - [`Dockerfile`](Dockerfile): Multi-stage `golang:1.23-alpine` -> `gcr.io/distroless/static-debian12:nonroot` build for the `computeharbor` control plane (`serve -addr :8080`).
 - [`Dockerfile.worker`](Dockerfile.worker): `python:3.12-slim` image installing `computeharbor_worker` with entrypoint `python -m computeharbor_worker.daemon`.
 - [`deploy/prometheus.yml`](deploy/prometheus.yml) & [`deploy/grafana-dashboard.json`](deploy/grafana-dashboard.json): Prometheus scrape config (`5s` interval) and pre-built Grafana dashboard.
-- Kubernetes manifests: [`deploy/k8s/control-plane.yaml`](deploy/k8s/control-plane.yaml) and [`deploy/k8s/worker-job.yaml`](deploy/k8s/worker-job.yaml).
+- Kubernetes manifests: [`deploy/k8s/control-plane.yaml`](deploy/k8s/control-plane.yaml), [`deploy/k8s/storage.yaml`](deploy/k8s/storage.yaml) (PVC for durable job state), and [`deploy/k8s/worker-job.yaml`](deploy/k8s/worker-job.yaml). Apply with `kubectl apply -f deploy/k8s/`.
 
 ## Architecture
 

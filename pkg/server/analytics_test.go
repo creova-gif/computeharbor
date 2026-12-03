@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -273,5 +274,88 @@ func TestAnalyticsForecastEndpoint(t *testing.T) {
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 without X-Org-ID, got %d", rec.Code)
+	}
+}
+
+func TestAnalyticsProfilesEndpoint(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	srv := New(coord)
+
+	// 503 without history store.
+	req := httptest.NewRequest(http.MethodGet, "/v1/analytics/profiles", nil)
+	req.Header.Set("X-Org-ID", "org-a")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 without history, got %d", rec.Code)
+	}
+
+	store, err := history.Open(filepath.Join(t.TempDir(), "history.jsonl"))
+	if err != nil {
+		t.Fatalf("open history: %v", err)
+	}
+	defer store.Close()
+	srv.WithHistory(store)
+
+	// Drive a job with telemetry so the SKU accumulates step samples.
+	for _, tc := range []struct{ id, node string }{{"job-p1", "node-p1"}} {
+		submit := httptest.NewRequest(http.MethodPost, "/v1/jobs", strings.NewReader(
+			`{"job_id":"`+tc.id+`","org_id":"org-a","gpu":"nvidia-a100-80gb","target_steps":10,"max_preemptions":1}`))
+		submit.Header.Set("Content-Type", "application/json")
+		rec = httptest.NewRecorder()
+		srv.ServeHTTP(rec, submit)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("submit: %d %s", rec.Code, rec.Body.String())
+		}
+		assign := httptest.NewRequest(http.MethodPost, "/v1/jobs/"+tc.id+"/assign",
+			strings.NewReader(`{"worker_node_id":"`+tc.node+`"}`))
+		assign.Header.Set("Content-Type", "application/json")
+		assign.Header.Set("X-Org-ID", "org-a")
+		rec = httptest.NewRecorder()
+		srv.ServeHTTP(rec, assign)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("assign: %d %s", rec.Code, rec.Body.String())
+		}
+		hb := httptest.NewRequest(http.MethodPost, "/v1/jobs/"+tc.id+"/heartbeat",
+			strings.NewReader(`{"worker_node_id":"`+tc.node+`","telemetry":{"step":5,"step_time_ms":640,"train_elapsed_sec":3.2}}`))
+		hb.Header.Set("Content-Type", "application/json")
+		hb.Header.Set("X-Org-ID", "org-a")
+		rec = httptest.NewRecorder()
+		srv.ServeHTTP(rec, hb)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("heartbeat: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/v1/analytics/profiles", nil)
+	req.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("profiles: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// The emitted document must round-trip through cost.LoadProfiles and
+	// feed LookupGPU (the per-GPU ranking aggregation path).
+	set, err := cost.LoadProfiles(bytes.NewReader(rec.Body.Bytes()))
+	if err != nil {
+		t.Fatalf("emitted profiles failed to load: %v", err)
+	}
+	recSec, premH, ok := set.LookupGPU(cost.GPUA100_80G)
+	if !ok {
+		t.Fatalf("expected SKU profile for a100, got %+v", set.Profiles())
+	}
+	if recSec != 0 || premH != 0 {
+		t.Fatalf("expected zero recovery/preemption with no preemption events, got %v %v", recSec, premH)
+	}
+	var file cost.ProfilesFile
+	if err := json.Unmarshal(rec.Body.Bytes(), &file); err != nil {
+		t.Fatalf("decode profiles file: %v", err)
+	}
+	if len(file.Profiles) != 1 || file.Profiles[0].GPU != cost.GPUA100_80G || file.Profiles[0].Samples < 1 {
+		t.Fatalf("unexpected profiles: %+v", file.Profiles)
+	}
+	if file.Profiles[0].Provider != "" || file.Profiles[0].Region != "" {
+		t.Fatalf("expected SKU-scoped profile, got %+v", file.Profiles[0])
 	}
 }

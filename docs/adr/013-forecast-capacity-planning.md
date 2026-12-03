@@ -55,6 +55,21 @@ Two extensions shipped with the same endpoint:
   and trimmed by compaction; `Store.Demand` reports submit/completion
   rates in trailing 1h/24h windows for queue-depth planning.
 
+## Addendum 2: history → profiles export
+
+`GET /v1/analytics/profiles` closes the loop back into the cost ranker:
+it emits a `-profiles-file`-loadable document built from `GPUBreakdown` —
+one SKU-scoped `PoolProfile` per GPU (empty provider/region) carrying
+observed `recovery_seconds`, `preemption_rate_h`, and heartbeat sample
+count. `validateProfile` was relaxed to allow provider/region both empty;
+`LookupGPU` aggregates these for per-GPU ranking (`RankPoolsForWorkload`,
+`/v1/cost/rank`) while exact per-pool `Lookup` (`RankFleet`) never matches
+them, so fleet ranking keeps catalog constants until per-pool telemetry
+attribution exists. `steps_per_sec` is deliberately omitted — organic
+step times are workload-dependent and would misrepresent pool performance.
+`GPURollup` gained `step_time_samples` (pooled heartbeat count) as the
+profile `samples` value.
+
 ## Consequences
 
 - No new persistence: forecasts are computed per request from leases,

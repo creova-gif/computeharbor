@@ -277,6 +277,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /v1/billing/summary", s.handleBillingSummary)
 	s.mux.HandleFunc("GET /v1/analytics/summary", s.handleAnalyticsSummary)
 	s.mux.HandleFunc("GET /v1/analytics/forecast", s.handleAnalyticsForecast)
+	s.mux.HandleFunc("GET /v1/analytics/profiles", s.handleAnalyticsProfiles)
 	s.mux.HandleFunc("POST /v1/nodes", s.handleRegisterNode)
 	s.mux.HandleFunc("GET /v1/nodes", s.handleListNodes)
 	s.mux.HandleFunc("POST /v1/nodes/{id}/heartbeat", s.handleNodeHeartbeat)

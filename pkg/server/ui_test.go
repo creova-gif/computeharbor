@@ -31,7 +31,11 @@ func TestUIEndpoint(t *testing.T) {
 
 	body := rec.Body.String()
 	for _, want := range []string{
-		"ComputeHarbor Status",
+		"Workloads",
+		"Fleet & Placement",
+		"Observability & Ops",
+		"Governance & API Keys",
+		"Submit Job",
 		"<main",
 		`for="orgInput"`,
 		`for="apiKeyInput"`,
@@ -43,7 +47,11 @@ func TestUIEndpoint(t *testing.T) {
 		"/metrics",
 		"/v1/fleet/rank",
 		"/v1/jobs",
+		"/v1/nodes",
 		"/v1/billing/summary",
+		"/v1/analytics/forecast",
+		"/v1/analytics/summary",
+		"/v1/cost/rank",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected UI HTML to contain %q", want)

@@ -71,7 +71,7 @@ class ControlPlaneClient:
         payload: dict[str, Any] | None = None,
         include_org_header: bool = True,
         request_id: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> Any:
         url = f"{self.base_url}{path}"
         data: bytes | None = None
         headers: dict[str, str] = {"Accept": "application/json"}
@@ -132,19 +132,39 @@ class ControlPlaneClient:
         if not raw:
             return {}
         decoded = json.loads(raw)
-        if not isinstance(decoded, dict):
+        if not isinstance(decoded, (dict, list)):
             raise TypeError(
-                f"Expected JSON object response from {path}, got {type(decoded).__name__}"
+                f"Expected JSON object or array response from {path}, got {type(decoded).__name__}"
             )
         return decoded
 
+    def _request_obj(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        include_org_header: bool = True,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        resp = self._request(
+            method,
+            path,
+            payload=payload,
+            include_org_header=include_org_header,
+            request_id=request_id,
+        )
+        if not isinstance(resp, dict):
+            raise TypeError(f"Expected JSON object response from {path}")
+        return resp
+
     def healthz(self) -> dict[str, Any]:
         """Check control plane liveness via GET /healthz."""
-        return self._request("GET", "/healthz", include_org_header=False)
+        return self._request_obj("GET", "/healthz", include_org_header=False)
 
     def readyz(self) -> dict[str, Any]:
         """Check control plane readiness via GET /readyz."""
-        return self._request("GET", "/readyz", include_org_header=False)
+        return self._request_obj("GET", "/readyz", include_org_header=False)
 
     def submit_job(
         self,
@@ -154,7 +174,7 @@ class ControlPlaneClient:
         max_preemptions: int,
     ) -> dict[str, Any]:
         """Submit a new training job lease to the control plane."""
-        return self._request(
+        return self._request_obj(
             "POST",
             "/v1/jobs",
             payload={
@@ -169,7 +189,7 @@ class ControlPlaneClient:
 
     def assign_worker(self, job_id: str, worker_node_id: str) -> dict[str, Any]:
         """Assign a worker node to a queued or migrating job."""
-        return self._request(
+        return self._request_obj(
             "POST",
             f"/v1/jobs/{job_id}/assign",
             payload={"worker_node_id": worker_node_id},
@@ -185,7 +205,7 @@ class ControlPlaneClient:
         payload: dict[str, Any] = {"worker_node_id": worker_node_id}
         if telemetry is not None:
             payload["telemetry"] = telemetry
-        return self._request(
+        return self._request_obj(
             "POST",
             f"/v1/jobs/{job_id}/heartbeat",
             payload=payload,
@@ -193,7 +213,7 @@ class ControlPlaneClient:
 
     def notify_sigterm(self, job_id: str) -> dict[str, Any]:
         """Notify the control plane that the active worker received SIGTERM."""
-        return self._request("POST", f"/v1/jobs/{job_id}/sigterm")
+        return self._request_obj("POST", f"/v1/jobs/{job_id}/sigterm")
 
     def commit_checkpoint(
         self,
@@ -207,7 +227,7 @@ class ControlPlaneClient:
     ) -> dict[str, Any]:
         """Commit a flushed checkpoint reference for a job."""
         flushed_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
-        return self._request(
+        return self._request_obj(
             "POST",
             f"/v1/jobs/{job_id}/checkpoint",
             payload={
@@ -223,7 +243,7 @@ class ControlPlaneClient:
 
     def get_job(self, job_id: str) -> dict[str, Any]:
         """Fetch current lease state for a job."""
-        return self._request("GET", f"/v1/jobs/{job_id}")
+        return self._request_obj("GET", f"/v1/jobs/{job_id}")
 
     def schedule(
         self,
@@ -243,12 +263,39 @@ class ControlPlaneClient:
         }
         if exclude_gpus is not None:
             payload["exclude_gpus"] = exclude_gpus
-        return self._request(
+        return self._request_obj(
             "POST",
             "/v1/schedule",
             payload=payload,
             include_org_header=False,
         )
+
+    def register_node(
+        self,
+        node_id: str,
+        gpus: list[dict[str, Any]],
+        *,
+        org_id: str | None = None,
+        labels: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """Register or refresh this node's advertised GPU inventory via POST /v1/nodes."""
+        payload: dict[str, Any] = {"node_id": node_id, "gpus": gpus}
+        if org_id is not None:
+            payload["org_id"] = org_id
+        if labels is not None:
+            payload["labels"] = labels
+        return self._request_obj("POST", "/v1/nodes", payload=payload)
+
+    def heartbeat_node(self, node_id: str) -> dict[str, Any]:
+        """Refresh a registered node's liveness via POST /v1/nodes/{id}/heartbeat."""
+        return self._request_obj("POST", f"/v1/nodes/{node_id}/heartbeat")
+
+    def list_nodes(self) -> list[dict[str, Any]]:
+        """List fleet nodes visible to this org via GET /v1/nodes."""
+        resp = self._request("GET", "/v1/nodes")
+        if not isinstance(resp, list):
+            raise TypeError(f"Expected JSON array from /v1/nodes, got {type(resp).__name__}")
+        return resp
 
     def barrier(
         self,
@@ -259,7 +306,7 @@ class ControlPlaneClient:
         step: int,
     ) -> dict[str, Any]:
         """Coordinate a distributed ring-barrier step via POST /v1/jobs/{id}/barrier."""
-        return self._request(
+        return self._request_obj(
             "POST",
             f"/v1/jobs/{job_id}/barrier",
             payload={

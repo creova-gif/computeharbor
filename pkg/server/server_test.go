@@ -382,12 +382,13 @@ func TestBoundaryValidationAndErrorMapping(t *testing.T) {
 		t.Errorf("sigterm while QUEUED = %d, want 409", rec.Code)
 	}
 
-	// Assign empty worker_node_id -> 400
+	// Empty worker_node_id triggers auto-assign; with no registered nodes
+	// capable of the job's GPU this is a 409 capacity error.
 	rec = doJSON(t, srv, http.MethodPost, "/v1/jobs/j-conflict/assign", "o1", map[string]string{
 		"worker_node_id": "  ",
 	})
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("empty worker_node_id = %d, want 400", rec.Code)
+	if rec.Code != http.StatusConflict {
+		t.Errorf("auto-assign with no capacity = %d, want 409", rec.Code)
 	}
 
 	// Assign valid worker -> 200

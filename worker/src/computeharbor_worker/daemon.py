@@ -17,6 +17,21 @@ from computeharbor_worker.storage import CheckpointStore, LocalMirrorObjectStore
 from computeharbor_worker.trainer import LoRATrainer, RunResult
 
 
+def _node_heartbeat_loop(
+    client: ControlPlaneClient,
+    node_id: str,
+    interval_sec: float,
+    stop_event: threading.Event,
+) -> None:
+    """Refresh node liveness until stop_event is signaled."""
+    while not stop_event.wait(interval_sec):
+        try:
+            client.heartbeat_node(node_id)
+        except (ControlPlaneError, OSError):
+            if stop_event.is_set():
+                return
+
+
 def _heartbeat_loop(
     client: ControlPlaneClient,
     job_id: str,
@@ -53,11 +68,35 @@ def run_worker_daemon(
     max_checkpoints: int = 5,
     api_key: str | None = None,
     gpu_telemetry: bool = False,
+    node_gpus: list[dict[str, Any]] | None = None,
+    node_shared: bool = False,
+    node_heartbeat_sec: float = 15.0,
 ) -> RunResult:
     """Assign this worker to a job, stream heartbeats, train, and commit checkpoints."""
     if api_key is not None:
         client.api_key = api_key
     ckpt_dir = Path(checkpoint_dir)
+
+    node_stop = threading.Event()
+    node_thread: threading.Thread | None = None
+    if node_gpus:
+        node_org = "" if node_shared else client.org_id
+        try:
+            client.register_node(worker_node_id, node_gpus, org_id=node_org or None)
+        except (ControlPlaneError, OSError) as exc:
+            print(
+                f"computeharbor-worker: node registration failed: {exc}",
+                file=sys.stderr,
+            )
+        else:
+            node_thread = threading.Thread(
+                target=_node_heartbeat_loop,
+                args=(client, worker_node_id, node_heartbeat_sec, node_stop),
+                name=f"node-hb-{worker_node_id}",
+                daemon=True,
+            )
+            node_thread.start()
+
     client.assign_worker(job_id, worker_node_id)
 
     trainer = LoRATrainer(
@@ -107,7 +146,10 @@ def run_worker_daemon(
         if watcher is not None:
             watcher.stop()
         stop_event.set()
+        node_stop.set()
         hb_thread.join(timeout=max(1.0, heartbeat_interval_sec * 2.0))
+        if node_thread is not None:
+            node_thread.join(timeout=max(1.0, node_heartbeat_sec * 2.0))
 
     if result.summary.preempted:
         client.notify_sigterm(job_id)
@@ -129,6 +171,24 @@ def run_worker_daemon(
         flush_latency_ms=int(round(result.summary.flush_duration_ms)),
     )
     return result
+
+
+def _parse_node_gpus(spec: str) -> list[dict[str, Any]]:
+    """Parse 'gpu:count,gpu:count' into register_node GPU entries."""
+    gpus: list[dict[str, Any]] = []
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        gpu, sep, count_str = part.rpartition(":")
+        if not sep or not gpu.strip() or not count_str.strip().isdigit():
+            raise ValueError(
+                f"invalid --node-gpus entry {part!r}: expected 'gpu_type:count'"
+            )
+        gpus.append({"gpu": gpu.strip(), "count": int(count_str.strip())})
+    if not gpus:
+        raise ValueError("--node-gpus produced no GPU entries")
+    return gpus
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -156,6 +216,23 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("COMPUTEHARBOR_GPU_TELEMETRY") == "1",
         help="Report GPU utilization/memory metrics via nvidia-smi in heartbeats",
     )
+    parser.add_argument(
+        "--node-gpus",
+        default=os.environ.get("COMPUTEHARBOR_NODE_GPUS", ""),
+        help="Advertise node GPU inventory as 'gpu_type:count,...' (e.g. nvidia-a100-80gb:2)",
+    )
+    parser.add_argument(
+        "--shared-node",
+        action="store_true",
+        default=os.environ.get("COMPUTEHARBOR_SHARED_NODE") == "1",
+        help="Register the node as shared fleet capacity instead of org-owned",
+    )
+    parser.add_argument(
+        "--node-heartbeat-sec",
+        type=float,
+        default=15.0,
+        help="Interval for node liveness heartbeats (default 15s; control plane TTL is 90s)",
+    )
     args = parser.parse_args(argv)
 
     remote_store: CheckpointStore | None = (
@@ -167,6 +244,10 @@ def main(argv: list[str] | None = None) -> int:
         api_key=args.api_key,
     )
     ready_path = Path(args.ready_file) if args.ready_file else None
+    try:
+        node_gpus = _parse_node_gpus(args.node_gpus) if args.node_gpus else None
+    except ValueError as exc:
+        parser.error(str(exc))
     result = run_worker_daemon(
         client=client,
         job_id=args.job_id,
@@ -182,6 +263,9 @@ def main(argv: list[str] | None = None) -> int:
         metadata_poll_sec=args.metadata_poll_sec,
         max_checkpoints=args.max_checkpoints,
         gpu_telemetry=args.gpu_telemetry,
+        node_gpus=node_gpus,
+        node_shared=args.shared_node,
+        node_heartbeat_sec=args.node_heartbeat_sec,
     )
     output_json = result.summary.model_dump_json(indent=2)
     if args.summary_out:

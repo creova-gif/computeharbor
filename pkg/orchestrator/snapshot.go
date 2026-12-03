@@ -10,14 +10,15 @@ import (
 	"time"
 )
 
-const snapshotVersion = 1
+const snapshotVersion = 2
 
 // CoordinatorSnapshot represents a durable point-in-time JSON snapshot of a Coordinator.
 type CoordinatorSnapshot struct {
-	Version          int        `json:"version"`
-	SavedAt          time.Time  `json:"saved_at"`
-	TotalCheckpoints int        `json:"total_checkpoints"`
-	Jobs             []JobLease `json:"jobs"`
+	Version          int          `json:"version"`
+	SavedAt          time.Time    `json:"saved_at"`
+	TotalCheckpoints int          `json:"total_checkpoints"`
+	Jobs             []JobLease   `json:"jobs"`
+	Nodes            []WorkerNode `json:"nodes,omitempty"`
 }
 
 // SaveSnapshot atomically persists a deterministic JSON snapshot of the coordinator
@@ -38,11 +39,20 @@ func (c *Coordinator) SaveSnapshot(path string) error {
 		return jobs[i].JobID < jobs[j].JobID
 	})
 
+	nodes := make([]WorkerNode, 0, len(c.nodes))
+	for _, node := range c.nodes {
+		nodes = append(nodes, cloneNode(node))
+	}
+	sort.Slice(nodes, func(i, j int) bool {
+		return nodes[i].NodeID < nodes[j].NodeID
+	})
+
 	snap := CoordinatorSnapshot{
 		Version:          snapshotVersion,
 		SavedAt:          c.now().UTC(),
 		TotalCheckpoints: c.totalCheckpoints,
 		Jobs:             jobs,
+		Nodes:            nodes,
 	}
 
 	data, err := json.MarshalIndent(snap, "", "  ")
@@ -109,7 +119,7 @@ func LoadCoordinatorFromFile(path string) (*Coordinator, error) {
 	if err := json.Unmarshal(data, &snap); err != nil {
 		return nil, fmt.Errorf("decode coordinator snapshot: %w", err)
 	}
-	if snap.Version != snapshotVersion {
+	if snap.Version < 1 || snap.Version > snapshotVersion {
 		return nil, fmt.Errorf("unsupported snapshot version: %d", snap.Version)
 	}
 
@@ -121,6 +131,13 @@ func LoadCoordinatorFromFile(path string) (*Coordinator, error) {
 		}
 		cp := cloneLease(&snap.Jobs[i])
 		c.jobs[cp.JobID] = &cp
+	}
+	for i := range snap.Nodes {
+		if snap.Nodes[i].NodeID == "" {
+			return nil, errors.New("coordinator snapshot contains node with empty node_id")
+		}
+		np := cloneNode(&snap.Nodes[i])
+		c.nodes[np.NodeID] = &np
 	}
 	return c, nil
 }

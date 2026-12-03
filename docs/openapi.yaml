@@ -219,6 +219,11 @@ paths:
     post:
       tags: [Jobs]
       summary: Assign a worker node to a queued or migrating job
+      description: >-
+        Provide `worker_node_id` for explicit placement, or omit it / send an
+        empty value to let the scheduler auto-assign the job to the best
+        registered node with free GPU capacity (org-owned nodes preferred,
+        then shared fleet). Auto-assign returns 409 when no node has capacity.
       operationId: assignWorker
       requestBody:
         required: true
@@ -597,6 +602,96 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /v1/nodes:
+    post:
+      tags: [Fleet]
+      summary: Register or refresh a worker node's GPU inventory
+      description: >-
+        Workers self-register here so the scheduler can place jobs. Re-posting
+        the same `node_id` upserts capacity, labels, and org ownership. Nodes
+        with no `org_id` are shared fleet capacity visible to all orgs.
+      operationId: registerNode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterNodeRequest"
+      responses:
+        "200":
+          description: Registered node
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerNode"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+    get:
+      tags: [Fleet]
+      summary: List fleet nodes visible to the requesting org
+      description: >-
+        Returns own-org and shared nodes with live per-SKU GPU availability
+        (advertised count minus active jobs) and a `stale` flag for nodes that
+        have not heartbeated within the node TTL.
+      operationId: listNodes
+      parameters:
+        - $ref: "#/components/parameters/OrgIDHeader"
+      responses:
+        "200":
+          description: Fleet nodes with availability
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NodeView"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v1/nodes/{id}/heartbeat:
+    post:
+      tags: [Fleet]
+      summary: Refresh a node's liveness heartbeat
+      operationId: heartbeatNode
+      parameters:
+        - $ref: "#/components/parameters/NodeIDPath"
+        - $ref: "#/components/parameters/OrgIDHeader"
+      responses:
+        "200":
+          description: Updated node
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerNode"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/nodes/{id}:
+    delete:
+      tags: [Fleet]
+      summary: Deregister a node from the fleet
+      operationId: deregisterNode
+      parameters:
+        - $ref: "#/components/parameters/NodeIDPath"
+        - $ref: "#/components/parameters/OrgIDHeader"
+      responses:
+        "200":
+          description: Node deregistered
+          content:
+            application/json:
+              schema:
+                type: object
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     BearerAuth:
@@ -623,6 +718,15 @@ components:
         type: string
         minLength: 1
       example: job-lora-001
+    NodeIDPath:
+      name: id
+      in: path
+      required: true
+      description: Unique worker node identifier
+      schema:
+        type: string
+        minLength: 1
+      example: node-gpu-01
 
   headers:
     RequestID:
@@ -744,7 +848,9 @@ components:
 
     WorkerNodeRequest:
       type: object
-      required: [worker_node_id]
+      description: >-
+        `worker_node_id` is optional; when omitted or empty the scheduler
+        auto-assigns the job to a registered node with free capacity.
       properties:
         worker_node_id:
           type: string
@@ -1111,6 +1217,90 @@ components:
           format: double
           minimum: 0
           description: Total worker-measured active training seconds for the org.
+
+    RegisterNodeRequest:
+      type: object
+      required: [node_id, gpus]
+      properties:
+        node_id:
+          type: string
+          minLength: 1
+        org_id:
+          type: string
+          description: Owning org; omit for shared fleet capacity
+        gpus:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/NodeGPU"
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+
+    NodeGPU:
+      type: object
+      required: [gpu, count]
+      properties:
+        gpu:
+          $ref: "#/components/schemas/GPUType"
+        vram_gb:
+          type: integer
+          minimum: 0
+        count:
+          type: integer
+          minimum: 1
+
+    WorkerNode:
+      type: object
+      required: [node_id, gpus, registered_at, last_seen_at]
+      properties:
+        node_id:
+          type: string
+        org_id:
+          type: string
+        gpus:
+          type: array
+          items:
+            $ref: "#/components/schemas/NodeGPU"
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        registered_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+
+    NodeView:
+      allOf:
+        - $ref: "#/components/schemas/WorkerNode"
+        - type: object
+          required: [gpus, active_jobs, stale]
+          properties:
+            gpus:
+              type: array
+              items:
+                $ref: "#/components/schemas/NodeGPUAvailability"
+            active_jobs:
+              type: integer
+              minimum: 0
+            stale:
+              type: boolean
+              description: True when the node has not heartbeated within the node TTL
+
+    NodeGPUAvailability:
+      allOf:
+        - $ref: "#/components/schemas/NodeGPU"
+        - type: object
+          required: [available]
+          properties:
+            available:
+              type: integer
+              minimum: 0
+              description: Advertised count minus active jobs on this node for the SKU
 
     AnalyticsSummary:
       type: object

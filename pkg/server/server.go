@@ -267,6 +267,10 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /v1/schedule", s.handleSchedule)
 	s.mux.HandleFunc("GET /v1/billing/summary", s.handleBillingSummary)
 	s.mux.HandleFunc("GET /v1/analytics/summary", s.handleAnalyticsSummary)
+	s.mux.HandleFunc("POST /v1/nodes", s.handleRegisterNode)
+	s.mux.HandleFunc("GET /v1/nodes", s.handleListNodes)
+	s.mux.HandleFunc("POST /v1/nodes/{id}/heartbeat", s.handleNodeHeartbeat)
+	s.mux.HandleFunc("DELETE /v1/nodes/{id}", s.handleDeregisterNode)
 }
 
 type errorResponse struct {
@@ -480,12 +484,14 @@ func (s *Server) handleAssignWorker(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if strings.TrimSpace(req.WorkerNodeID) == "" {
-		writeError(w, http.StatusBadRequest, "worker_node_id is required")
-		return
-	}
 
-	lease, err := s.coord.AssignWorker(id, req.WorkerNodeID)
+	var lease orchestrator.JobLease
+	var err error
+	if strings.TrimSpace(req.WorkerNodeID) == "" {
+		lease, err = s.coord.AutoAssignWorker(id)
+	} else {
+		lease, err = s.coord.AssignWorker(id, req.WorkerNodeID)
+	}
 	if err != nil {
 		writeDomainError(w, err)
 		return
@@ -652,8 +658,11 @@ func writeDomainError(w http.ResponseWriter, err error) {
 	case errors.Is(err, orchestrator.ErrJobExists),
 		errors.Is(err, orchestrator.ErrInvalidTransition),
 		errors.Is(err, orchestrator.ErrMaxPreemptions),
-		errors.Is(err, orchestrator.ErrWorkerMismatch):
+		errors.Is(err, orchestrator.ErrWorkerMismatch),
+		errors.Is(err, orchestrator.ErrNoCapacity):
 		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, orchestrator.ErrNodeNotFound):
+		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, orchestrator.ErrInvalidStep),
 		errors.Is(err, cost.ErrUnknownGPU),
 		errors.Is(err, cost.ErrInvalidHours),

@@ -99,16 +99,24 @@ type CoordinatorStats struct {
 type Coordinator struct {
 	mu               sync.RWMutex
 	jobs             map[string]*JobLease
+	nodes            map[string]*WorkerNode
+	nodeTTL          time.Duration
 	now              func() time.Time
 	totalCheckpoints int
 	sink             events.Sink
 	eventSeq         atomic.Uint64
 }
 
+// DefaultNodeTTL is how long a node may go without a heartbeat before the
+// auto-assigner stops considering it.
+const DefaultNodeTTL = 90 * time.Second
+
 func NewCoordinator() *Coordinator {
 	return &Coordinator{
-		jobs: make(map[string]*JobLease),
-		now:  time.Now,
+		jobs:    make(map[string]*JobLease),
+		nodes:   make(map[string]*WorkerNode),
+		nodeTTL: DefaultNodeTTL,
+		now:     time.Now,
 	}
 }
 
@@ -124,6 +132,17 @@ func (c *Coordinator) WithEventSink(sink events.Sink) *Coordinator {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.sink = sink
+	return c
+}
+
+// WithNodeTTL configures how long a registered node may go without a
+// heartbeat before auto-assignment treats it as offline.
+func (c *Coordinator) WithNodeTTL(ttl time.Duration) *Coordinator {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if ttl > 0 {
+		c.nodeTTL = ttl
+	}
 	return c
 }
 
@@ -202,19 +221,10 @@ func (c *Coordinator) AssignWorker(jobID, workerNodeID string) (JobLease, error)
 		return JobLease{}, fmt.Errorf("%w: cannot assign worker in state %s", ErrInvalidTransition, job.Status)
 	}
 
-	now := c.now()
-	if job.Status == StatusMigrating && !job.PreemptedAt.IsZero() {
-		job.LastRecoveryDurMs = now.Sub(job.PreemptedAt).Milliseconds()
+	cloned, err := c.assignWorkerLocked(job, workerNodeID)
+	if err != nil {
+		return JobLease{}, err
 	}
-	if job.Telemetry != nil {
-		job.ObservedActiveSec += job.Telemetry.TrainElapsedSec
-		job.Telemetry = nil
-	}
-	job.WorkerNodeID = workerNodeID
-	job.Status = StatusRunning
-	job.LastHeartbeatAt = now
-	job.UpdatedAt = now
-	cloned := cloneLease(job)
 	if c.sink != nil {
 		sink = c.sink
 		e := c.newEvent(events.EventJobAssigned, cloned)

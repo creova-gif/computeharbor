@@ -1391,6 +1391,7 @@ components:
         - observed_active_sec
         - preemption_rate_h
         - avg_step_time_ms
+        - step_time_std_ms
         - avg_recovery_dur_ms
       properties:
         jobs:
@@ -1422,6 +1423,11 @@ components:
           type: number
           format: double
           minimum: 0
+        step_time_std_ms:
+          type: number
+          format: double
+          minimum: 0
+          description: Pooled standard deviation of reported step times across all heartbeat samples on this SKU.
         avg_recovery_dur_ms:
           type: number
           format: double
@@ -1462,6 +1468,10 @@ components:
           type: number
           format: double
           description: Step time used for the ETA (measured telemetry or historical average).
+        step_time_std_ms:
+          type: number
+          format: double
+          description: Observed step-time standard deviation (job's own samples preferred, else per-SKU pooled).
         step_time_source:
           type: string
           enum: [measured, historical]
@@ -1470,6 +1480,11 @@ components:
           format: double
           nullable: true
           description: Predicted seconds until target_steps, absent for QUEUED jobs or when no step time is known.
+        eta_sec_upper:
+          type: number
+          format: double
+          nullable: true
+          description: Approximate upper ETA bound at mean + 1.645 sigma of observed step time; absent when no variance data exists.
         predicted_total_sec:
           type: number
           format: double
@@ -1503,6 +1518,26 @@ components:
           type: boolean
           description: True when free_units covers all queued jobs of this SKU.
 
+    DemandStats:
+      type: object
+      required: [submits_1h, submits_24h, completions_1h, completions_24h, preemptions_24h]
+      properties:
+        submits_1h:
+          type: integer
+          minimum: 0
+        submits_24h:
+          type: integer
+          minimum: 0
+        completions_1h:
+          type: integer
+          minimum: 0
+        completions_24h:
+          type: integer
+          minimum: 0
+        preemptions_24h:
+          type: integer
+          minimum: 0
+
     AnalyticsForecast:
       type: object
       required: [org_id, generated_at, jobs, capacity, history_enabled]
@@ -1525,6 +1560,9 @@ components:
           additionalProperties:
             $ref: "#/components/schemas/GPURollup"
           description: Per-GPU observed statistics from job history; omitted when history is disabled.
+        demand:
+          $ref: "#/components/schemas/DemandStats"
+          description: Lifecycle event rates in trailing 1h/24h windows; omitted when history is disabled.
         history_enabled:
           type: boolean
 

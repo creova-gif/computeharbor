@@ -39,6 +39,22 @@ The endpoint degrades gracefully: with no history store it still returns
 jobs + capacity with `history_enabled: false` and no `gpu_stats` — unlike
 `/v1/analytics/summary` which requires history.
 
+## Addendum (same day): ETA bounds and demand rates
+
+Two extensions shipped with the same endpoint:
+
+- **`eta_sec_upper` / `step_time_std_ms`** — `JobRollup` accumulates
+  per-job step-time sum/sumsq/sample-count across every recorded
+  heartbeat; `GPURollup` exposes pooled `step_time_std_ms` per SKU. The
+  forecast reports an approximate upper ETA bound at
+  `mean + 1.645σ` of observed step time (per-step independence assumed,
+  conservative), preferring the job's own samples (≥3) over the pooled
+  SKU stddev.
+- **`demand`** — the store retains a bounded index of lifecycle events
+  (`job.submitted`, terminal states, `job.preempted`) rebuilt on replay
+  and trimmed by compaction; `Store.Demand` reports submit/completion
+  rates in trailing 1h/24h windows for queue-depth planning.
+
 ## Consequences
 
 - No new persistence: forecasts are computed per request from leases,

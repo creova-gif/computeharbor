@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import signal
 import sys
@@ -30,6 +31,41 @@ def _node_heartbeat_loop(
         except (ControlPlaneError, OSError):
             if stop_event.is_set():
                 return
+
+
+def _start_node_registration(
+    client: ControlPlaneClient,
+    worker_node_id: str,
+    node_gpus: list[dict[str, Any]],
+    *,
+    node_labels: dict[str, str] | None,
+    node_shared: bool,
+    node_heartbeat_sec: float,
+) -> tuple[threading.Event, threading.Thread | None]:
+    """Register node inventory and start its liveness heartbeat thread."""
+    node_stop = threading.Event()
+    node_org = "" if node_shared else client.org_id
+    try:
+        client.register_node(
+            worker_node_id,
+            node_gpus,
+            org_id=node_org or None,
+            labels=node_labels,
+        )
+    except (ControlPlaneError, OSError) as exc:
+        print(
+            f"computeharbor-worker: node registration failed: {exc}",
+            file=sys.stderr,
+        )
+        return node_stop, None
+    node_thread = threading.Thread(
+        target=_node_heartbeat_loop,
+        args=(client, worker_node_id, node_heartbeat_sec, node_stop),
+        name=f"node-hb-{worker_node_id}",
+        daemon=True,
+    )
+    node_thread.start()
+    return node_stop, node_thread
 
 
 def _heartbeat_loop(
@@ -72,6 +108,7 @@ def run_worker_daemon(
     node_labels: dict[str, str] | None = None,
     node_shared: bool = False,
     node_heartbeat_sec: float = 15.0,
+    skip_assign: bool = False,
 ) -> RunResult:
     """Assign this worker to a job, stream heartbeats, train, and commit checkpoints."""
     if api_key is not None:
@@ -81,29 +118,17 @@ def run_worker_daemon(
     node_stop = threading.Event()
     node_thread: threading.Thread | None = None
     if node_gpus:
-        node_org = "" if node_shared else client.org_id
-        try:
-            client.register_node(
-                worker_node_id,
-                node_gpus,
-                org_id=node_org or None,
-                labels=node_labels,
-            )
-        except (ControlPlaneError, OSError) as exc:
-            print(
-                f"computeharbor-worker: node registration failed: {exc}",
-                file=sys.stderr,
-            )
-        else:
-            node_thread = threading.Thread(
-                target=_node_heartbeat_loop,
-                args=(client, worker_node_id, node_heartbeat_sec, node_stop),
-                name=f"node-hb-{worker_node_id}",
-                daemon=True,
-            )
-            node_thread.start()
+        node_stop, node_thread = _start_node_registration(
+            client,
+            worker_node_id,
+            node_gpus,
+            node_labels=node_labels,
+            node_shared=node_shared,
+            node_heartbeat_sec=node_heartbeat_sec,
+        )
 
-    client.assign_worker(job_id, worker_node_id)
+    if not skip_assign:
+        client.assign_worker(job_id, worker_node_id)
 
     trainer = LoRATrainer(
         job_id=job_id,
@@ -179,6 +204,153 @@ def run_worker_daemon(
     return result
 
 
+def _gpu_capacity(node_gpus: list[dict[str, Any]]) -> dict[str, int]:
+    """Map advertised GPU type -> unit count for pool capacity checks."""
+    capacity: dict[str, int] = {}
+    for entry in node_gpus:
+        gpu = str(entry.get("gpu", ""))
+        count = int(entry.get("count", 0))
+        if gpu and count > 0:
+            capacity[gpu] = capacity.get(gpu, 0) + count
+    return capacity
+
+
+def run_worker_pool(
+    *,
+    client: ControlPlaneClient,
+    worker_node_id: str,
+    checkpoint_dir: Path | str,
+    node_gpus: list[dict[str, Any]],
+    node_labels: dict[str, str] | None = None,
+    node_shared: bool = False,
+    node_heartbeat_sec: float = 15.0,
+    poll_interval_sec: float = 5.0,
+    heartbeat_interval_sec: float = 0.5,
+    step_delay_sec: float = 0.0,
+    remote_store: CheckpointStore | None = None,
+    config: LoRAConfig | None = None,
+    gpu_telemetry: bool = False,
+    max_checkpoints: int = 5,
+    api_key: str | None = None,
+    stop_event: threading.Event | None = None,
+) -> None:
+    """Register this node, then claim and run jobs until stopped.
+
+    Each poll cycle asks the control plane to auto-assign QUEUED/MIGRATING
+    jobs it could host (cost-aware placement decides the winner), then adopts
+    any RUNNING job assigned to this node that it isn't already executing.
+    """
+    if api_key is not None:
+        client.api_key = api_key
+    stop = stop_event if stop_event is not None else threading.Event()
+    capacity = _gpu_capacity(node_gpus)
+    ckpt_root = Path(checkpoint_dir)
+
+    node_stop, _node_thread = _start_node_registration(
+        client,
+        worker_node_id,
+        node_gpus,
+        node_labels=node_labels,
+        node_shared=node_shared,
+        node_heartbeat_sec=node_heartbeat_sec,
+    )
+
+    state_lock = threading.Lock()
+    running: dict[str, str] = {}  # job_id -> gpu type
+    in_use: dict[str, int] = {}
+
+    def _release(job_id: str, gpu: str) -> None:
+        with state_lock:
+            running.pop(job_id, None)
+            remaining = in_use.get(gpu, 0) - 1
+            if remaining > 0:
+                in_use[gpu] = remaining
+            else:
+                in_use.pop(gpu, None)
+
+    def _launch(job: dict[str, Any]) -> None:
+        job_id = str(job.get("job_id", ""))
+        gpu = str(job.get("gpu", ""))
+        if not job_id or gpu not in capacity:
+            return
+        with state_lock:
+            if job_id in running or in_use.get(gpu, 0) >= capacity[gpu]:
+                return
+            running[job_id] = gpu
+            in_use[gpu] = in_use.get(gpu, 0) + 1
+
+        def _run() -> None:
+            try:
+                target = int(job.get("target_steps") or 30)
+                run_worker_daemon(
+                    client=client,
+                    job_id=job_id,
+                    worker_node_id=worker_node_id,
+                    checkpoint_dir=ckpt_root / job_id,
+                    target_steps=target,
+                    heartbeat_interval_sec=heartbeat_interval_sec,
+                    step_delay_sec=step_delay_sec,
+                    remote_store=remote_store,
+                    config=config,
+                    max_checkpoints=max_checkpoints,
+                    gpu_telemetry=gpu_telemetry,
+                    skip_assign=True,
+                )
+            except (ControlPlaneError, OSError) as exc:
+                print(
+                    f"computeharbor-worker: job {job_id} failed: {exc}",
+                    file=sys.stderr,
+                )
+            except Exception as exc:  # keep the pool alive on job errors
+                print(
+                    f"computeharbor-worker: job {job_id} crashed: {exc}",
+                    file=sys.stderr,
+                )
+            finally:
+                _release(job_id, gpu)
+
+        threading.Thread(
+            target=_run,
+            name=f"pool-job-{job_id}",
+            daemon=True,
+        ).start()
+
+    def _scan() -> None:
+        for status in ("QUEUED", "MIGRATING"):
+            try:
+                pending = client.list_jobs(status=status)
+            except (ControlPlaneError, OSError, TypeError) as exc:
+                print(
+                    f"computeharbor-worker: list_jobs({status}) failed: {exc}",
+                    file=sys.stderr,
+                )
+                continue
+            for job in pending:
+                job_id = str(job.get("job_id", ""))
+                if not job_id or str(job.get("gpu", "")) not in capacity:
+                    continue
+                with contextlib.suppress(ControlPlaneError, OSError):
+                    client.auto_assign_worker(job_id)
+        try:
+            active = client.list_jobs(status="RUNNING")
+        except (ControlPlaneError, OSError, TypeError) as exc:
+            print(
+                f"computeharbor-worker: list_jobs(RUNNING) failed: {exc}",
+                file=sys.stderr,
+            )
+            return
+        for job in active:
+            if str(job.get("worker_node_id", "")) == worker_node_id:
+                _launch(job)
+
+    try:
+        while not stop.is_set():
+            _scan()
+            stop.wait(poll_interval_sec)
+    finally:
+        node_stop.set()
+
+
 def _parse_node_gpus(spec: str) -> list[dict[str, Any]]:
     """Parse 'gpu:count,gpu:count' into register_node GPU entries."""
     gpus: list[dict[str, Any]] = []
@@ -216,7 +388,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ComputeHarbor Spot LoRA Worker Daemon")
     parser.add_argument("--control-plane-url", required=True)
     parser.add_argument("--org-id", required=True)
-    parser.add_argument("--job-id", required=True)
+    parser.add_argument("--job-id", default="")
+    parser.add_argument(
+        "--pool",
+        action="store_true",
+        default=os.environ.get("COMPUTEHARBOR_POOL") == "1",
+        help=(
+            "Run as a persistent worker pool: register --node-gpus, then claim "
+            "and execute jobs the control plane auto-assigns to this node"
+        ),
+    )
+    parser.add_argument(
+        "--pool-poll-sec",
+        type=float,
+        default=5.0,
+        help="Seconds between pool queue scans (default 5s)",
+    )
     parser.add_argument("--worker-node-id", required=True)
     parser.add_argument("--checkpoint-dir", required=True)
     parser.add_argument("--target-steps", type=int, default=30)
@@ -277,6 +464,43 @@ def main(argv: list[str] | None = None) -> int:
         node_labels = _parse_node_labels(args.node_labels) if args.node_labels else None
     except ValueError as exc:
         parser.error(str(exc))
+
+    if args.pool:
+        if not node_gpus:
+            parser.error("--pool requires --node-gpus (or COMPUTEHARBOR_NODE_GPUS)")
+        stop_event = threading.Event()
+
+        def _handle_signal(signum: int, _frame: Any) -> None:
+            print(
+                f"computeharbor-worker: received signal {signum}, draining pool",
+                file=sys.stderr,
+            )
+            stop_event.set()
+
+        signal.signal(signal.SIGINT, _handle_signal)
+        signal.signal(signal.SIGTERM, _handle_signal)
+        with contextlib.suppress(KeyboardInterrupt):
+            run_worker_pool(
+                client=client,
+                worker_node_id=args.worker_node_id,
+                checkpoint_dir=Path(args.checkpoint_dir),
+                node_gpus=node_gpus,
+                node_labels=node_labels,
+                node_shared=args.shared_node,
+                node_heartbeat_sec=args.node_heartbeat_sec,
+                poll_interval_sec=args.pool_poll_sec,
+                heartbeat_interval_sec=args.heartbeat_interval_sec,
+                step_delay_sec=args.step_delay_sec,
+                remote_store=remote_store,
+                max_checkpoints=args.max_checkpoints,
+                gpu_telemetry=args.gpu_telemetry,
+                api_key=args.api_key,
+                stop_event=stop_event,
+            )
+        return 0
+
+    if not args.job_id:
+        parser.error("--job-id is required unless --pool is set")
     result = run_worker_daemon(
         client=client,
         job_id=args.job_id,

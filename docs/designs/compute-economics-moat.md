@@ -102,9 +102,11 @@ observed compute seconds.
 - Shipped addendum: profile decay/TTL — `?window=` on all analytics
   endpoints bounds observed stats to recently-active jobs, so stale pools
   stop feeding `-profiles-file`/`RankFleet`/auto-placement.
-- Remaining: ETA bound refinement (per-step autocorrelation),
-  persistent worker-pool daemon (register → idle → pick up
-  auto-assignments).
+- Shipped addendum: persistent worker-pool daemon — `computeharbor-worker
+  --pool` registers node inventory once, then polls QUEUED/MIGRATING jobs,
+  triggers cost-aware auto-assign, and adopts whatever lands on it within
+  per-SKU capacity (ADR-014).
+- Remaining: ETA bound refinement (per-step autocorrelation).
 
 ## Explicit non-goals (until demand demonstrated)
 - No GPU/cloud provisioning or capital spend.

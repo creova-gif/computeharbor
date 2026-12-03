@@ -195,6 +195,32 @@ class ControlPlaneClient:
             payload={"worker_node_id": worker_node_id},
         )
 
+    def auto_assign_worker(self, job_id: str) -> dict[str, Any]:
+        """Ask the control plane to place a queued/migrating job on the best node."""
+        return self._request_obj(
+            "POST",
+            f"/v1/jobs/{job_id}/assign",
+            payload={"worker_node_id": ""},
+        )
+
+    def list_jobs(
+        self,
+        *,
+        status: str | None = None,
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """List job leases visible to this org via GET /v1/jobs."""
+        query: list[str] = []
+        if status:
+            query.append(f"status={status}")
+        if limit is not None:
+            query.append(f"limit={limit}")
+        path = "/v1/jobs" + (f"?{'&'.join(query)}" if query else "")
+        resp = self._request("GET", path)
+        if not isinstance(resp, list):
+            raise TypeError(f"Expected JSON array from {path}, got {type(resp).__name__}")
+        return resp
+
     def heartbeat(
         self,
         job_id: str,

@@ -69,6 +69,7 @@ def run_worker_daemon(
     api_key: str | None = None,
     gpu_telemetry: bool = False,
     node_gpus: list[dict[str, Any]] | None = None,
+    node_labels: dict[str, str] | None = None,
     node_shared: bool = False,
     node_heartbeat_sec: float = 15.0,
 ) -> RunResult:
@@ -82,7 +83,12 @@ def run_worker_daemon(
     if node_gpus:
         node_org = "" if node_shared else client.org_id
         try:
-            client.register_node(worker_node_id, node_gpus, org_id=node_org or None)
+            client.register_node(
+                worker_node_id,
+                node_gpus,
+                org_id=node_org or None,
+                labels=node_labels,
+            )
         except (ControlPlaneError, OSError) as exc:
             print(
                 f"computeharbor-worker: node registration failed: {exc}",
@@ -191,6 +197,20 @@ def _parse_node_gpus(spec: str) -> list[dict[str, Any]]:
     return gpus
 
 
+def _parse_node_labels(spec: str) -> dict[str, str]:
+    """Parse 'key=value,key=value' into a labels dict for node registration."""
+    labels: dict[str, str] = {}
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        key, sep, value = part.partition("=")
+        if not sep or not key.strip() or not value.strip():
+            raise ValueError(f"invalid --node-labels entry {part!r}: expected 'key=value'")
+        labels[key.strip()] = value.strip()
+    return labels
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint for running the ComputeHarbor spot worker daemon."""
     parser = argparse.ArgumentParser(description="ComputeHarbor Spot LoRA Worker Daemon")
@@ -222,6 +242,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Advertise node GPU inventory as 'gpu_type:count,...' (e.g. nvidia-a100-80gb:2)",
     )
     parser.add_argument(
+        "--node-labels",
+        default=os.environ.get("COMPUTEHARBOR_NODE_LABELS", ""),
+        help=(
+            "Node pool labels as 'key=value,...' "
+            "(e.g. provider=aws,region=us-east-1) for per-pool telemetry attribution"
+        ),
+    )
+    parser.add_argument(
         "--shared-node",
         action="store_true",
         default=os.environ.get("COMPUTEHARBOR_SHARED_NODE") == "1",
@@ -246,6 +274,7 @@ def main(argv: list[str] | None = None) -> int:
     ready_path = Path(args.ready_file) if args.ready_file else None
     try:
         node_gpus = _parse_node_gpus(args.node_gpus) if args.node_gpus else None
+        node_labels = _parse_node_labels(args.node_labels) if args.node_labels else None
     except ValueError as exc:
         parser.error(str(exc))
     result = run_worker_daemon(
@@ -264,6 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         max_checkpoints=args.max_checkpoints,
         gpu_telemetry=args.gpu_telemetry,
         node_gpus=node_gpus,
+        node_labels=node_labels,
         node_shared=args.shared_node,
         node_heartbeat_sec=args.node_heartbeat_sec,
     )

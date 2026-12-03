@@ -128,7 +128,11 @@ func (s *Server) record(lease orchestrator.JobLease, event string) {
 	if s.historyStore == nil {
 		return
 	}
-	if err := s.historyStore.Record(lease, event); err != nil && s.logger != nil {
+	provider, region := "", ""
+	if lease.WorkerNodeID != "" {
+		provider, region = s.coord.NodePool(lease.WorkerNodeID)
+	}
+	if err := s.historyStore.RecordPool(lease, event, provider, region); err != nil && s.logger != nil {
 		s.logger.Error("history record failed", "job_id", lease.JobID, "error", err)
 	}
 }

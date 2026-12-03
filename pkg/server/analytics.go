@@ -235,22 +235,28 @@ func (s *Server) handleAnalyticsProfiles(w http.ResponseWriter, r *http.Request)
 
 	sum := s.historyStore.Summary(orgID)
 	file := cost.ProfilesFile{Profiles: []cost.PoolProfile{}}
-	for gpu, g := range sum.GPUBreakdown {
-		if g.StepTimeSamples < cost.MinProfileSamples {
+	// Every job lands in exactly one pool bucket: labeled nodes produce
+	// per-pool profiles (exact Lookup match for fleet ranking), unlabeled
+	// nodes produce SKU-scoped profiles (LookupGPU only). No double-counting.
+	for _, p := range sum.PoolBreakdown {
+		if p.StepTimeSamples < cost.MinProfileSamples {
 			continue
 		}
 		file.Profiles = append(file.Profiles, cost.PoolProfile{
-			GPU:             cost.GPUType(gpu),
-			Samples:         g.StepTimeSamples,
-			RecoverySeconds: g.AvgRecoveryDurMs / 1000.0,
-			// Availability is unused by LookupGPU and per-pool Lookup
-			// never matches SKU-scoped profiles; 1.0 is a neutral placeholder.
+			GPU:             cost.GPUType(p.GPU),
+			Provider:        p.Provider,
+			Region:          p.Region,
+			Samples:         p.StepTimeSamples,
+			RecoverySeconds: p.AvgRecoveryDurMs / 1000.0,
+			// Availability is unused by LookupGPU; per-pool Lookup matches
+			// labeled profiles for fleet ranking where 1.0 is neutral.
 			Availability:    1.0,
-			PreemptionRateH: g.PreemptionRateH,
+			PreemptionRateH: p.PreemptionRateH,
 		})
 	}
 	sort.Slice(file.Profiles, func(i, j int) bool {
-		return file.Profiles[i].GPU < file.Profiles[j].GPU
+		pi, pj := file.Profiles[i], file.Profiles[j]
+		return string(pi.GPU)+pi.Provider+pi.Region < string(pj.GPU)+pj.Provider+pj.Region
 	})
 	writeJSON(w, http.StatusOK, file)
 }

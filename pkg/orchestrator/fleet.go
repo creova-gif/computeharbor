@@ -154,6 +154,19 @@ func (c *Coordinator) DeregisterNode(nodeID string) error {
 	return nil
 }
 
+// NodePool returns the provider/region labels advertised by a registered
+// node, used to attribute job history to a cost-catalog pool. Empty strings
+// mean the node is unknown or unlabeled.
+func (c *Coordinator) NodePool(nodeID string) (provider, region string) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	node, ok := c.nodes[nodeID]
+	if !ok {
+		return "", ""
+	}
+	return node.Labels["provider"], node.Labels["region"]
+}
+
 // ListNodes returns registered nodes visible to orgID (own org plus shared
 // fleet nodes), sorted by node_id, enriched with live GPU availability.
 func (c *Coordinator) ListNodes(orgID string) []NodeView {

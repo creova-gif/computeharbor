@@ -48,6 +48,7 @@ type Record struct {
 	Provider          string    `json:"provider,omitempty"`
 	Region            string    `json:"region,omitempty"`
 	Status            string    `json:"status"`
+	Workload          string    `json:"workload,omitempty"`
 	WorkerNodeID      string    `json:"worker_node_id,omitempty"`
 	TargetSteps       int       `json:"target_steps"`
 	CurrentStep       int       `json:"current_step"`
@@ -93,6 +94,7 @@ type JobEvent struct {
 	TS                time.Time `json:"ts"`
 	Event             string    `json:"event"`
 	Status            string    `json:"status"`
+	Workload          string    `json:"workload,omitempty"`
 	WorkerNodeID      string    `json:"worker_node_id,omitempty"`
 	CurrentStep       int       `json:"current_step"`
 	PreemptionCount   int       `json:"preemption_count"`
@@ -259,6 +261,7 @@ func (s *Store) apply(rec Record) {
 		TS:                rec.TS,
 		Event:             rec.Event,
 		Status:            rec.Status,
+		Workload:          rec.Workload,
 		WorkerNodeID:      rec.WorkerNodeID,
 		CurrentStep:       rec.CurrentStep,
 		PreemptionCount:   rec.PreemptionCount,
@@ -306,6 +309,7 @@ func (s *Store) RecordPool(lease orchestrator.JobLease, event, provider, region 
 		Provider:          provider,
 		Region:            region,
 		Status:            string(lease.Status),
+		Workload:          lease.Workload,
 		WorkerNodeID:      lease.WorkerNodeID,
 		TargetSteps:       lease.TargetSteps,
 		CurrentStep:       lease.CurrentStep,

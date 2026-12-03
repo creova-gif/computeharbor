@@ -6,10 +6,16 @@ import os
 import signal
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from computeharbor_worker.batch_inference import (
+    BatchCursorManifest,
+    BatchInferenceRunner,
+    _load_prompts,
+)
 from computeharbor_worker.client import ControlPlaneClient, ControlPlaneError
 from computeharbor_worker.gpu_probe import GpuTelemetryProbe
 from computeharbor_worker.models import LoRAConfig
@@ -204,6 +210,187 @@ def run_worker_daemon(
     return result
 
 
+def _inference_params(params: dict[str, Any] | None) -> dict[str, Any]:
+    """Extract batch_inference params with worker-side defaults."""
+    p = params or {}
+    return {
+        "prompts_file": str(p.get("prompts_file") or ""),
+        "batch_size": int(p.get("batch_size") or 8),
+        "seed": int(p.get("seed") or 42),
+        "record_delay_sec": float(p.get("record_delay_sec") or 0.0),
+        "checkpoint_interval_records": int(p.get("checkpoint_interval_records") or 100),
+        "spot_hourly_usd": float(p.get("spot_hourly_usd") or 0.24),
+    }
+
+
+def run_batch_inference_daemon(
+    *,
+    client: ControlPlaneClient,
+    job_id: str,
+    worker_node_id: str,
+    checkpoint_dir: Path | str,
+    target_records: int,
+    workload_params: dict[str, Any] | None = None,
+    heartbeat_interval_sec: float = 0.5,
+    ready_file: Path | None = None,
+    api_key: str | None = None,
+    gpu_telemetry: bool = False,
+    node_gpus: list[dict[str, Any]] | None = None,
+    node_labels: dict[str, str] | None = None,
+    node_shared: bool = False,
+    node_heartbeat_sec: float = 15.0,
+    metadata_provider: MetadataProvider | None = None,
+    metadata_url: str | None = None,
+    metadata_poll_sec: float = 0.5,
+    skip_assign: bool = False,
+) -> BatchCursorManifest:
+    """Run a batch_inference job lease end-to-end.
+
+    target_records is the job's target_steps: the number of inference
+    records to produce. Progress is reported via heartbeats (step =
+    records processed) and periodic checkpoint commits; the runner's own
+    cursor manifest provides crash/preemption resume within the same
+    checkpoint_dir.
+    """
+    if api_key is not None:
+        client.api_key = api_key
+    if target_records <= 0:
+        raise ValueError(f"target_records must be positive, got {target_records}")
+    params = _inference_params(workload_params)
+    ckpt_dir = Path(checkpoint_dir)
+
+    node_stop = threading.Event()
+    node_thread: threading.Thread | None = None
+    if node_gpus:
+        node_stop, node_thread = _start_node_registration(
+            client,
+            worker_node_id,
+            node_gpus,
+            node_labels=node_labels,
+            node_shared=node_shared,
+            node_heartbeat_sec=node_heartbeat_sec,
+        )
+
+    if not skip_assign:
+        client.assign_worker(job_id, worker_node_id)
+
+    if params["prompts_file"]:
+        prompts = _load_prompts(params["prompts_file"], 0)
+        if len(prompts) != target_records:
+            raise ValueError(
+                f"prompts file has {len(prompts)} records but job target is {target_records}"
+            )
+    else:
+        prompts = [f"prompt-{i:04d}" for i in range(target_records)]
+
+    runner = BatchInferenceRunner(
+        job_id=job_id,
+        checkpoint_dir=ckpt_dir,
+        seed=params["seed"],
+        batch_size=params["batch_size"],
+        spot_hourly_usd=params["spot_hourly_usd"],
+    )
+
+    progress = {"step": 0, "elapsed_sec": 0.0, "run_start": 0.0}
+    commit_lock = threading.Lock()
+    committed_step = 0
+    interval = max(1, params["checkpoint_interval_records"])
+
+    def _on_progress(processed: int) -> None:
+        nonlocal committed_step
+        progress["step"] = processed
+        if processed >= target_records:
+            return
+        if processed - committed_step < interval:
+            return
+        with commit_lock:
+            if processed - committed_step < interval:
+                return
+            committed_step = processed
+        with contextlib.suppress(ControlPlaneError, OSError):
+            client.commit_checkpoint(
+                job_id=job_id,
+                step=processed,
+                epoch=0,
+                loss=0.0,
+                safetensors_uri=f"file://{ckpt_dir / 'output.jsonl'}",
+                manifest_uri=f"file://{ckpt_dir / 'batch_cursor.manifest.json'}",
+                flush_latency_ms=0,
+            )
+
+    gpu_probe = GpuTelemetryProbe() if gpu_telemetry else None
+
+    def _telemetry() -> dict[str, Any]:
+        step = progress["step"]
+        elapsed = (
+            time.perf_counter() - progress["run_start"]
+            if progress["run_start"]
+            else progress["elapsed_sec"]
+        )
+        snap: dict[str, Any] = {"step": step, "train_elapsed_sec": elapsed}
+        if step > 0 and elapsed > 0:
+            snap["step_time_ms"] = round(elapsed * 1000.0 / step, 3)
+        if gpu_probe is not None:
+            gpu = gpu_probe.query()
+            if gpu is not None:
+                snap.update(gpu)
+        return snap
+
+    stop_event = threading.Event()
+    hb_thread = threading.Thread(
+        target=_heartbeat_loop,
+        args=(client, job_id, worker_node_id, heartbeat_interval_sec, stop_event, _telemetry),
+        name=f"heartbeat-{job_id}-{worker_node_id}",
+        daemon=True,
+    )
+    hb_thread.start()
+
+    watcher: MetadataPreemptionWatcher | None = None
+    if metadata_provider is not None:
+        watcher = MetadataPreemptionWatcher(
+            provider=metadata_provider,
+            metadata_url=metadata_url,
+            poll_interval_sec=metadata_poll_sec,
+            on_preempt=lambda: os.kill(os.getpid(), signal.SIGTERM),
+        )
+        watcher.start()
+
+    run_start = time.perf_counter()
+    progress["run_start"] = run_start
+    try:
+        manifest = runner.run(
+            prompts,
+            record_delay_sec=params["record_delay_sec"],
+            ready_file=ready_file,
+            on_progress=_on_progress,
+        )
+        progress["elapsed_sec"] = (time.perf_counter() - run_start)
+    finally:
+        progress["elapsed_sec"] = max(progress["elapsed_sec"], time.perf_counter() - run_start)
+        if watcher is not None:
+            watcher.stop()
+        stop_event.set()
+        node_stop.set()
+        hb_thread.join(timeout=max(1.0, heartbeat_interval_sec * 2.0))
+        if node_thread is not None:
+            node_thread.join(timeout=max(1.0, node_heartbeat_sec * 2.0))
+
+    if manifest.preempted:
+        client.notify_sigterm(job_id)
+        return manifest
+
+    client.commit_checkpoint(
+        job_id=job_id,
+        step=target_records,
+        epoch=0,
+        loss=0.0,
+        safetensors_uri=f"file://{ckpt_dir / 'output.jsonl'}",
+        manifest_uri=f"file://{ckpt_dir / 'batch_cursor.manifest.json'}",
+        flush_latency_ms=int(round(manifest.flush_duration_ms)),
+    )
+    return manifest
+
+
 def _gpu_capacity(node_gpus: list[dict[str, Any]]) -> dict[str, int]:
     """Map advertised GPU type -> unit count for pool capacity checks."""
     capacity: dict[str, int] = {}
@@ -281,6 +468,25 @@ def run_worker_pool(
 
         def _run() -> None:
             try:
+                workload = str(job.get("workload") or "training")
+                params = job.get("params") if isinstance(job.get("params"), dict) else {}
+                if workload == "batch_inference":
+                    run_batch_inference_daemon(
+                        client=client,
+                        job_id=job_id,
+                        worker_node_id=worker_node_id,
+                        checkpoint_dir=ckpt_root / job_id,
+                        target_records=int(job.get("target_steps") or 30),
+                        workload_params=params,
+                        heartbeat_interval_sec=heartbeat_interval_sec,
+                        gpu_telemetry=gpu_telemetry,
+                        node_gpus=node_gpus,
+                        node_labels=node_labels,
+                        node_shared=node_shared,
+                        node_heartbeat_sec=node_heartbeat_sec,
+                        skip_assign=True,
+                    )
+                    return
                 target = int(job.get("target_steps") or 30)
                 run_worker_daemon(
                     client=client,
@@ -406,7 +612,24 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--worker-node-id", required=True)
     parser.add_argument("--checkpoint-dir", required=True)
-    parser.add_argument("--target-steps", type=int, default=30)
+    parser.add_argument(
+        "--target-steps",
+        type=int,
+        default=30,
+        help="Training steps, or inference record count when --workload=batch_inference",
+    )
+    parser.add_argument(
+        "--workload",
+        choices=["training", "batch_inference"],
+        default="training",
+        help="Job workload kind for single-job mode (pool mode reads it from the lease)",
+    )
+    parser.add_argument("--prompts-file", default="")
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--record-delay-sec", type=float, default=0.0)
+    parser.add_argument("--checkpoint-interval-records", type=int, default=100)
+    parser.add_argument("--spot-hourly-usd", type=float, default=0.24)
     parser.add_argument("--heartbeat-interval-sec", type=float, default=0.5)
     parser.add_argument("--step-delay-sec", type=float, default=0.0)
     parser.add_argument("--ready-file", default="")
@@ -501,6 +724,40 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.job_id:
         parser.error("--job-id is required unless --pool is set")
+
+    if args.workload == "batch_inference":
+        manifest = run_batch_inference_daemon(
+            client=client,
+            job_id=args.job_id,
+            worker_node_id=args.worker_node_id,
+            checkpoint_dir=Path(args.checkpoint_dir),
+            target_records=args.target_steps,
+            workload_params={
+                "prompts_file": args.prompts_file,
+                "batch_size": args.batch_size,
+                "seed": args.seed,
+                "record_delay_sec": args.record_delay_sec,
+                "checkpoint_interval_records": args.checkpoint_interval_records,
+                "spot_hourly_usd": args.spot_hourly_usd,
+            },
+            heartbeat_interval_sec=args.heartbeat_interval_sec,
+            ready_file=ready_path,
+            metadata_provider=args.metadata_provider,
+            metadata_url=args.metadata_url,
+            metadata_poll_sec=args.metadata_poll_sec,
+            gpu_telemetry=args.gpu_telemetry,
+            node_gpus=node_gpus,
+            node_labels=node_labels,
+            node_shared=args.shared_node,
+            node_heartbeat_sec=args.node_heartbeat_sec,
+        )
+        output_json = manifest.model_dump_json(indent=2)
+        if args.summary_out:
+            Path(args.summary_out).write_text(output_json, encoding="utf-8")
+        else:
+            sys.stdout.write(output_json + "\n")
+        return 0
+
     result = run_worker_daemon(
         client=client,
         job_id=args.job_id,

@@ -172,18 +172,31 @@ class ControlPlaneClient:
         gpu: str,
         target_steps: int,
         max_preemptions: int,
+        *,
+        workload: str = "training",
+        params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Submit a new training job lease to the control plane."""
+        """Submit a new job lease to the control plane.
+
+        workload is "training" (default LoRA fine-tune) or
+        "batch_inference" (target_steps is the record count). params is an
+        optional workload-specific JSON object.
+        """
+        payload: dict[str, Any] = {
+            "job_id": job_id,
+            "org_id": self.org_id,
+            "gpu": gpu,
+            "target_steps": target_steps,
+            "max_preemptions": max_preemptions,
+        }
+        if workload != "training":
+            payload["workload"] = workload
+        if params:
+            payload["params"] = params
         return self._request_obj(
             "POST",
             "/v1/jobs",
-            payload={
-                "job_id": job_id,
-                "org_id": self.org_id,
-                "gpu": gpu,
-                "target_steps": target_steps,
-                "max_preemptions": max_preemptions,
-            },
+            payload=payload,
             include_org_header=False,
         )
 

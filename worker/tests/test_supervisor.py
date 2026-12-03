@@ -27,13 +27,19 @@ class _FakeControlPlaneClient(ControlPlaneClient):
         gpu: str,
         target_steps: int,
         max_preemptions: int,
+        *,
+        workload: str = "training",
+        params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         payload = {
             "job_id": job_id,
             "gpu": gpu,
             "target_steps": target_steps,
             "max_preemptions": max_preemptions,
+            "workload": workload,
         }
+        if params is not None:
+            payload["params"] = params
         self.submitted_jobs.append(payload)
         return {"job_id": job_id, "status": "QUEUED"}
 

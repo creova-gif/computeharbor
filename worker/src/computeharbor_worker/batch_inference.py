@@ -5,7 +5,7 @@ import hashlib
 import json
 import sys
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -191,6 +191,7 @@ class BatchInferenceRunner:
         record_delay_sec: float = 0.0,
         simulate_sigterm_at_index: int | None = None,
         ready_file: Path | None = None,
+        on_progress: Callable[[int], None] | None = None,
     ) -> BatchCursorManifest:
         run_start = time.perf_counter()
         normalized_prompts = [_normalize_prompt(p) for p in prompts]
@@ -199,11 +200,17 @@ class BatchInferenceRunner:
 
         start_idx = len(self._lines)
         preempted = False
+
+        def _progress() -> None:
+            if on_progress is not None:
+                on_progress(len(self._lines))
+
         with PreemptionSignalGuard() as guard:
             for batch_start in range(start_idx, total_records, self.batch_size):
                 batch_end = min(batch_start + self.batch_size, total_records)
                 for idx in range(batch_start, batch_end):
                     self._lines.append(self._infer_record(idx, normalized_prompts[idx]))
+                    _progress()
 
                     if ready_file is not None and not ready_file.exists():
                         ready_file.write_text(str(len(self._lines)), encoding="utf-8")

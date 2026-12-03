@@ -967,9 +967,27 @@ components:
         target_steps:
           type: integer
           minimum: 1
+          description: >-
+            Training steps for `workload=training`; record count for
+            `workload=batch_inference`.
         max_preemptions:
           type: integer
           minimum: 0
+        workload:
+          type: string
+          enum: [training, batch_inference]
+          default: training
+          description: >-
+            Job kind. `batch_inference` runs the deterministic inference
+            runner; `target_steps` is the number of records to produce.
+        params:
+          type: object
+          additionalProperties: true
+          description: >-
+            Workload-specific options passed through to the worker.
+            For `batch_inference`: `prompts_file`, `batch_size`, `seed`,
+            `record_delay_sec`, `checkpoint_interval_records`,
+            `spot_hourly_usd`.
 
     WorkerNodeRequest:
       type: object
@@ -1092,6 +1110,14 @@ components:
           type: integer
         current_step:
           type: integer
+        workload:
+          type: string
+          enum: [training, batch_inference]
+          description: Job kind; absent in leases persisted before the field existed.
+        params:
+          type: object
+          additionalProperties: true
+          description: Workload-specific options echoed from submit.
         preemption_count:
           type: integer
         max_preemptions:

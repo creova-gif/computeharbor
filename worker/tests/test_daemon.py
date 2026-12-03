@@ -186,3 +186,74 @@ def test_pool_ignores_jobs_for_unadvertised_gpus(
 
     assert ("auto_assign", "job-x") not in client.calls
     assert ran == []
+
+
+def test_pool_routes_batch_inference_workload(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    client = _PoolFakeClient(
+        {
+            "QUEUED": [],
+            "MIGRATING": [],
+            "RUNNING": [
+                {
+                    "job_id": "job-inf-1",
+                    "gpu": "nvidia-a100-80gb",
+                    "status": "RUNNING",
+                    "worker_node_id": "node-1",
+                    "target_steps": 500,
+                    "workload": "batch_inference",
+                    "params": {"batch_size": 16, "seed": 7},
+                }
+            ],
+        }
+    )
+    ran: list[dict[str, Any]] = []
+
+    def fake_run_batch(**kwargs: Any) -> Any:
+        client.jobs_by_status["RUNNING"] = []
+        ran.append(kwargs)
+        return None
+
+    monkeypatch.setattr(daemon_module, "run_batch_inference_daemon", fake_run_batch)
+
+    stop = threading.Event()
+    pool_thread = threading.Thread(
+        target=run_worker_pool,
+        kwargs={
+            "client": client,
+            "worker_node_id": "node-1",
+            "checkpoint_dir": tmp_path,
+            "node_gpus": [{"gpu": "nvidia-a100-80gb", "count": 1}],
+            "poll_interval_sec": 0.01,
+            "node_heartbeat_sec": 3600.0,
+            "stop_event": stop,
+        },
+        daemon=True,
+    )
+    pool_thread.start()
+    deadline = time.monotonic() + 5.0
+    while not ran and time.monotonic() < deadline:
+        time.sleep(0.01)
+    stop.set()
+    pool_thread.join(timeout=5.0)
+
+    assert len(ran) == 1
+    assert ran[0]["job_id"] == "job-inf-1"
+    assert ran[0]["target_records"] == 500
+    assert ran[0]["workload_params"] == {"batch_size": 16, "seed": 7}
+    assert ran[0]["skip_assign"] is True
+
+
+def test_inference_params_defaults_and_overrides() -> None:
+    defaults = daemon_module._inference_params(None)
+    assert defaults["batch_size"] == 8
+    assert defaults["seed"] == 42
+    assert defaults["prompts_file"] == ""
+
+    custom = daemon_module._inference_params(
+        {"batch_size": "32", "seed": 1, "prompts_file": "/data/p.jsonl"}
+    )
+    assert custom["batch_size"] == 32
+    assert custom["seed"] == 1
+    assert custom["prompts_file"] == "/data/p.jsonl"

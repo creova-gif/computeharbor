@@ -94,9 +94,14 @@ observed compute seconds.
   `COMPUTEHARBOR_NODE_LABELS` on the daemon), `pool_breakdown` on
   `/v1/analytics/summary`, and per-pool profiles in the export so
   `RankFleet` runs on measured data too.
-- Remaining: queue-aware placement (consume the same capacity math in the
-  scheduler), ETA bound refinement (per-step autocorrelation),
-  profile decay/TTL.
+- Shipped addendum: cost-aware auto-placement — `AutoAssignWorker` ranks
+  candidates by `EffectiveHourlyUSD` of the node's labeled pool (catalog +
+  observed profiles), so the scheduler consumes the same cost math as
+  `RankFleet`; org-owned preference and capacity heuristic preserved for
+  unscored nodes.
+- Remaining: ETA bound refinement (per-step autocorrelation),
+  profile decay/TTL, persistent worker-pool daemon (register → idle →
+  pick up auto-assignments).
 
 ## Explicit non-goals (until demand demonstrated)
 - No GPU/cloud provisioning or capital spend.

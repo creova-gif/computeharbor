@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/creova-gif/computeharbor/pkg/cost"
 	"github.com/creova-gif/computeharbor/pkg/orchestrator"
 )
 
@@ -145,5 +146,103 @@ func TestNodeEndpointsAndAutoAssign(t *testing.T) {
 	srv.ServeHTTP(rec, assign2)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("auto-assign after deregister = %d, want 409", rec.Code)
+	}
+}
+
+func TestAutoAssignPrefersCheaperCatalogPool(t *testing.T) {
+	srv := New(orchestrator.NewCoordinator())
+
+	register := func(nodeID, provider, region string) {
+		body := `{"node_id":"` + nodeID + `","gpus":[{"gpu":"nvidia-a100-80gb","count":1}],"labels":{"provider":"` + provider + `","region":"` + region + `"}}`
+		req := httptest.NewRequest(http.MethodPost, "/v1/nodes", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("register %s = %d: %s", nodeID, rec.Code, rec.Body.String())
+		}
+	}
+	// aws us-east-1 A100 spot $1.48/h vs oci us-phoenix-1 $1.30/h — OCI is
+	// cheaper even after preemption-recovery overhead.
+	register("node-aws", "aws", "us-east-1")
+	register("node-oci", "oci", "us-phoenix-1")
+
+	submit := httptest.NewRequest(http.MethodPost, "/v1/jobs", strings.NewReader(
+		`{"job_id":"job-cost","org_id":"org-a","gpu":"nvidia-a100-80gb","target_steps":10,"max_preemptions":1}`))
+	submit.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, submit)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("submit = %d: %s", rec.Code, rec.Body.String())
+	}
+	assign := httptest.NewRequest(http.MethodPost, "/v1/jobs/job-cost/assign",
+		strings.NewReader(`{}`))
+	assign.Header.Set("Content-Type", "application/json")
+	assign.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, assign)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("auto-assign = %d: %s", rec.Code, rec.Body.String())
+	}
+	var lease jobLeaseResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &lease); err != nil {
+		t.Fatalf("decode lease: %v", err)
+	}
+	if lease.WorkerNodeID != "node-oci" {
+		t.Fatalf("expected cheaper oci pool, got %q", lease.WorkerNodeID)
+	}
+}
+
+func TestAutoAssignProfilesOverrideCatalogCost(t *testing.T) {
+	srv := New(orchestrator.NewCoordinator())
+
+	for _, n := range []struct{ id, provider, region string }{
+		{"node-aws", "aws", "us-east-1"},
+		{"node-oci", "oci", "us-phoenix-1"},
+	} {
+		body := `{"node_id":"` + n.id + `","gpus":[{"gpu":"nvidia-a100-80gb","count":1}],"labels":{"provider":"` + n.provider + `","region":"` + n.region + `"}}`
+		req := httptest.NewRequest(http.MethodPost, "/v1/nodes", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("register %s = %d", n.id, rec.Code)
+		}
+	}
+
+	// Observed telemetry says OCI preempts constantly with slow recovery —
+	// its effective cost now exceeds AWS, flipping placement.
+	set, err := cost.LoadProfiles(strings.NewReader(`{"profiles":[{
+		"gpu":"nvidia-a100-80gb","provider":"oci","region":"us-phoenix-1",
+		"samples":10,"recovery_seconds":300,"availability":0.5,
+		"preemption_rate_h":30.0}]}`))
+	if err != nil {
+		t.Fatalf("load profiles: %v", err)
+	}
+	srv.WithProfiles(set)
+
+	submit := httptest.NewRequest(http.MethodPost, "/v1/jobs", strings.NewReader(
+		`{"job_id":"job-prof","org_id":"org-a","gpu":"nvidia-a100-80gb","target_steps":10,"max_preemptions":1}`))
+	submit.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, submit)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("submit = %d", rec.Code)
+	}
+	assign := httptest.NewRequest(http.MethodPost, "/v1/jobs/job-prof/assign",
+		strings.NewReader(`{}`))
+	assign.Header.Set("Content-Type", "application/json")
+	assign.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, assign)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("auto-assign = %d: %s", rec.Code, rec.Body.String())
+	}
+	var lease jobLeaseResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &lease); err != nil {
+		t.Fatalf("decode lease: %v", err)
+	}
+	if lease.WorkerNodeID != "node-aws" {
+		t.Fatalf("expected aws after profile override, got %q", lease.WorkerNodeID)
 	}
 }

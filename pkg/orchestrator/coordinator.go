@@ -105,6 +105,7 @@ type Coordinator struct {
 	totalCheckpoints int
 	sink             events.Sink
 	eventSeq         atomic.Uint64
+	placement        PlacementScore
 }
 
 // DefaultNodeTTL is how long a node may go without a heartbeat before the
@@ -143,6 +144,17 @@ func (c *Coordinator) WithNodeTTL(ttl time.Duration) *Coordinator {
 	if ttl > 0 {
 		c.nodeTTL = ttl
 	}
+	return c
+}
+
+// WithPlacementScorer sets the cost model used to rank auto-assign
+// candidates. The scorer must not call back into the Coordinator (it runs
+// under the coordinator lock). A nil scorer preserves the capacity-only
+// heuristic.
+func (c *Coordinator) WithPlacementScorer(scorer PlacementScore) *Coordinator {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.placement = scorer
 	return c
 }
 

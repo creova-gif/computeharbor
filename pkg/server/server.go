@@ -57,8 +57,27 @@ func New(coord *orchestrator.Coordinator) *Server {
 		httpMetrics: newHTTPMetrics(),
 		barriers:    make(map[string]*orchestrator.RingBarrier),
 	}
+	coord.WithPlacementScorer(s.placementScore)
 	s.registerRoutes()
 	return s
+}
+
+// placementScore rates an auto-assign candidate by the expected effective
+// hourly cost of the node's (provider, region) pool for the job's GPU —
+// catalog constants blended with observed profiles via -profiles-file.
+// Nodes without matching pool labels are unscored and keep the capacity
+// heuristic. Runs under the coordinator lock; must not call coord methods.
+func (s *Server) placementScore(node orchestrator.WorkerNode, job orchestrator.JobLease) (float64, bool) {
+	provider := node.Labels["provider"]
+	region := node.Labels["region"]
+	if provider == "" || region == "" {
+		return 0, false
+	}
+	pool, ok := cost.LookupRegionalPool(job.GPU, provider, region)
+	if !ok {
+		return 0, false
+	}
+	return pool.EffectiveHourlyUSD(s.profiles), true
 }
 
 // WithLogger configures structured HTTP request logging on the Server.

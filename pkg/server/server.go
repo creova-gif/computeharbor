@@ -288,6 +288,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /v1/jobs", s.handleListJobs)
 	s.mux.HandleFunc("POST /v1/jobs", s.handleSubmitJob)
 	s.mux.HandleFunc("GET /v1/jobs/{id}", s.handleGetJob)
+	s.mux.HandleFunc("GET /v1/jobs/{id}/events", s.handleGetJobEvents)
 	s.mux.HandleFunc("POST /v1/jobs/{id}/assign", s.handleAssignWorker)
 	s.mux.HandleFunc("POST /v1/jobs/{id}/heartbeat", s.handleHeartbeat)
 	s.mux.HandleFunc("POST /v1/jobs/{id}/sigterm", s.handleNotifySIGTERM)
@@ -345,6 +346,15 @@ type jobLeaseResponse struct {
 	LastRecoveryDurMs int64                       `json:"last_recovery_dur_ms,omitempty"`
 	Telemetry         *orchestrator.JobTelemetry  `json:"telemetry,omitempty"`
 	ObservedActiveSec float64                     `json:"observed_active_sec,omitempty"`
+}
+
+// jobEventsResponse is the per-job lifecycle event timeline served by
+// GET /v1/jobs/{id}/events. Events are the retained history records for
+// the job, oldest first; empty when history is disabled or the job
+// predates the store.
+type jobEventsResponse struct {
+	JobID  string             `json:"job_id"`
+	Events []history.JobEvent `json:"events"`
 }
 
 func toJobLeaseResponse(lease orchestrator.JobLease) jobLeaseResponse {
@@ -505,6 +515,20 @@ func (s *Server) handleGetJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toJobLeaseResponse(lease))
+}
+
+func (s *Server) handleGetJobEvents(w http.ResponseWriter, r *http.Request) {
+	lease, ok := s.authorizeJob(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	resp := jobEventsResponse{JobID: lease.JobID, Events: []history.JobEvent{}}
+	if s.historyStore != nil {
+		if events := s.historyStore.JobEvents(lease.OrgID, lease.JobID); events != nil {
+			resp.Events = events
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleAssignWorker(w http.ResponseWriter, r *http.Request) {

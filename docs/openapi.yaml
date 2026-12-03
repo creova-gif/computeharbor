@@ -212,6 +212,37 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
+  /v1/jobs/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/JobIDPath"
+      - $ref: "#/components/parameters/OrgIDHeader"
+    get:
+      tags: [Jobs]
+      summary: Fetch the retained lifecycle event timeline for a job
+      description: >-
+        Returns the job's recorded history events (submit, assign,
+        checkpoint, preemption, terminal states, and throttled heartbeat
+        snapshots), oldest first, capped at the most recent 256 records.
+        Requires the job-history store (`-history-file`); returns an empty
+        `events` array when history is disabled or the job predates it.
+      operationId: getJobEvents
+      responses:
+        "200":
+          description: Job lifecycle event timeline
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobEvents"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
   /v1/jobs/{id}/assign:
     parameters:
       - $ref: "#/components/parameters/JobIDPath"
@@ -1088,6 +1119,56 @@ components:
           description: >-
             Worker-measured active training seconds across all attempts
             (prior attempts folded at reassignment plus latest telemetry).
+
+    JobEvents:
+      type: object
+      required:
+        - job_id
+        - events
+      properties:
+        job_id:
+          type: string
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobEvent"
+
+    JobEvent:
+      type: object
+      required:
+        - ts
+        - event
+        - status
+        - current_step
+        - preemption_count
+      properties:
+        ts:
+          type: string
+          format: date-time
+        event:
+          type: string
+          description: >-
+            Lifecycle event name (job.submitted, job.assigned,
+            job.checkpointed, job.preempted, job.completed, job.failed,
+            job.cancelled); empty for throttled heartbeat snapshots.
+        status:
+          $ref: "#/components/schemas/JobStatus"
+        worker_node_id:
+          type: string
+        current_step:
+          type: integer
+        preemption_count:
+          type: integer
+        last_recovery_dur_ms:
+          type: integer
+          format: int64
+        step_time_ms:
+          type: number
+          format: double
+        provider:
+          type: string
+        region:
+          type: string
 
     PoolQuote:
       type: object

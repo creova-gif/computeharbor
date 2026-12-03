@@ -81,6 +81,27 @@ type JobRollup struct {
 // stepSeriesCap bounds per-job retained step-time samples for autocorrelation.
 const stepSeriesCap = 512
 
+// jobEventCap bounds the per-job event series retained for the
+// GET /v1/jobs/{id}/events timeline endpoint. Oldest entries are dropped.
+const jobEventCap = 256
+
+// JobEvent is a compact per-job lifecycle record retained for the
+// per-job event timeline. It is derived from Record during apply and is
+// not serialized separately — the series is rebuilt from the JSONL log
+// on replay.
+type JobEvent struct {
+	TS                time.Time `json:"ts"`
+	Event             string    `json:"event"`
+	Status            string    `json:"status"`
+	WorkerNodeID      string    `json:"worker_node_id,omitempty"`
+	CurrentStep       int       `json:"current_step"`
+	PreemptionCount   int       `json:"preemption_count"`
+	LastRecoveryDurMs int64     `json:"last_recovery_dur_ms,omitempty"`
+	StepTimeMs        float64   `json:"step_time_ms,omitempty"`
+	Provider          string    `json:"provider,omitempty"`
+	Region            string    `json:"region,omitempty"`
+}
+
 // Summary aggregates per-org job history for the analytics endpoint.
 type Summary struct {
 	OrgID                  string                `json:"org_id"`
@@ -145,6 +166,7 @@ type Store struct {
 	jobs      map[string]*JobRollup
 	lastPlain map[string]time.Time
 	events    []EventRecord
+	jobEvents map[string][]JobEvent
 }
 
 // Open opens (creating if needed) the history file at path and replays it to
@@ -162,6 +184,7 @@ func Open(path string) (*Store, error) {
 		path:      path,
 		jobs:      make(map[string]*JobRollup),
 		lastPlain: make(map[string]time.Time),
+		jobEvents: make(map[string][]JobEvent),
 	}
 
 	if info, err := os.Stat(path); err == nil && info.Size() > compactThreshold {
@@ -231,6 +254,23 @@ func (s *Store) apply(rec Record) {
 	if rec.Event != "" {
 		s.events = append(s.events, EventRecord{TS: rec.TS, OrgID: rec.OrgID, Event: rec.Event})
 	}
+	series := s.jobEvents[rec.JobID]
+	series = append(series, JobEvent{
+		TS:                rec.TS,
+		Event:             rec.Event,
+		Status:            rec.Status,
+		WorkerNodeID:      rec.WorkerNodeID,
+		CurrentStep:       rec.CurrentStep,
+		PreemptionCount:   rec.PreemptionCount,
+		LastRecoveryDurMs: rec.LastRecoveryDurMs,
+		StepTimeMs:        rec.StepTimeMs,
+		Provider:          rec.Provider,
+		Region:            rec.Region,
+	})
+	if len(series) > jobEventCap {
+		series = series[len(series)-jobEventCap:]
+	}
+	s.jobEvents[rec.JobID] = series
 	if rec.Event == "" {
 		s.lastPlain[rec.JobID] = rec.TS
 	}
@@ -317,6 +357,27 @@ func (s *Store) Jobs(orgID string) []JobRollup {
 		out = append(out, *job)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].JobID < out[j].JobID })
+	return out
+}
+
+// JobEvents returns the retained lifecycle event series for a single job,
+// oldest first. orgID must match the job's organization exactly. Returns
+// nil when the job is unknown, belongs to another org, or has no recorded
+// history.
+func (s *Store) JobEvents(orgID, jobID string) []JobEvent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	job, ok := s.jobs[jobID]
+	if !ok || job.OrgID != orgID {
+		return nil
+	}
+	series := s.jobEvents[jobID]
+	if len(series) == 0 {
+		return nil
+	}
+	out := make([]JobEvent, len(series))
+	copy(out, series)
 	return out
 }
 

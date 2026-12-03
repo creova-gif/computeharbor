@@ -47,12 +47,19 @@ observed compute seconds.
 - Remaining: bounded retention policy for old jobs (currently compaction
   bounds disk, not job count).
 
-### Phase 3 — Real scheduler
-- Fleet registry: workers self-register GPU SKU/VRAM/capacity via
-  `POST /v1/nodes` heartbeats.
-- Auto-assignment consuming `RankPoolsForWorkload`/`RankFleet` scoring +
-  measured step-time and observed recovery durations per pool.
-- Queue wait / scheduling latency metrics.
+### Phase 3 — Real scheduler (shipped, ADR-011)
+- Fleet registry shipped: `POST/GET/DELETE /v1/nodes` + node heartbeat,
+  org-owned vs shared capacity, per-SKU availability, 90s node TTL.
+- Auto-assignment: empty `worker_node_id` on `POST /v1/jobs/{id}/assign`
+  places the job on the best node (org-owned → bin-packing → deterministic
+  tiebreak); 409 when no capacity.
+- Worker daemon self-registers via `--node-gpus`/`--shared-node` and
+  heartbeats every 15s.
+- Snapshot v2 persists nodes; v1 snapshots still load.
+- Remaining: history-informed node ranking (observed step-time/recovery per
+  node from `pkg/history`), worker-pool daemon that idles between jobs,
+  scheduling-latency metric (queue wait = assign TS − submit TS, derivable
+  from history records).
 
 ### Phase 4 — Profiling engine & benchmark artifact
 - Package chaos harness + per-SKU benchmark script (fixed LoRA config →

@@ -71,7 +71,15 @@ type JobRollup struct {
 	StepTimeMsSum   float64 `json:"-"`
 	StepTimeMsSqSum float64 `json:"-"`
 	StepTimeSamples int     `json:"-"`
+
+	// StepSeries retains the most recent step_time_ms observations (cap
+	// stepSeriesCap) so forecast ETA bounds can estimate lag-1
+	// autocorrelation. Not serialized; rebuilt from records on replay.
+	StepSeries []float64 `json:"-"`
 }
+
+// stepSeriesCap bounds per-job retained step-time samples for autocorrelation.
+const stepSeriesCap = 512
 
 // Summary aggregates per-org job history for the analytics endpoint.
 type Summary struct {
@@ -215,6 +223,10 @@ func (s *Store) apply(rec Record) {
 		job.StepTimeMsSum += rec.StepTimeMs
 		job.StepTimeMsSqSum += rec.StepTimeMs * rec.StepTimeMs
 		job.StepTimeSamples++
+		if len(job.StepSeries) >= stepSeriesCap {
+			job.StepSeries = job.StepSeries[1:]
+		}
+		job.StepSeries = append(job.StepSeries, rec.StepTimeMs)
 	}
 	if rec.Event != "" {
 		s.events = append(s.events, EventRecord{TS: rec.TS, OrgID: rec.OrgID, Event: rec.Event})

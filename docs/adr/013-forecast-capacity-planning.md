@@ -101,6 +101,19 @@ remains all-history for backwards compatibility. This is a cliff TTL on
 job-level activity, not per-sample exponential decay — per-record series
 would be needed for the latter and is deliberately out of scope.
 
+## Addendum 5: autocorrelation-aware ETA bound
+
+`JobRollup` now retains the most recent 512 `step_time_ms` samples per
+job (`StepSeries`, in-memory only, rebuilt on replay). Forecast jobs with
+>=8 samples report `step_autocorr` — lag-1 autocorrelation clamped to
+[-0.95, 0.95]. `eta_sec_upper` changed from the O(n) bound
+`remaining * (mean + 1.645*sigma)` (every remaining step at +1.645 sigma)
+to the statistically correct sum bound `remaining*mean +
+1.645*sigma*sqrt(remaining*(1+rho)/(1-rho))` — O(sqrt(n)) for
+independent steps, wider for positively autocorrelated regimes, tighter
+for negative. Jobs without a series use rho=0. Existing `eta_sec`,
+`step_time_ms`, and `step_time_std_ms` semantics unchanged.
+
 ## Consequences
 
 - No new persistence: forecasts are computed per request from leases,

@@ -71,13 +71,21 @@ observed compute seconds.
   `RankFleet`, `RankPoolsForWorkload`, `/v1/fleet/rank`, `/v1/cost/rank`,
   `/v1/schedule` in place of catalog constants. Benchmark `--profile-out`
   emits the loadable format directly.
-- Remaining: organic preemption rates from production history (Phase 5),
-  profile decay/TTL, API exposure of active profiles.
+- Remaining: organic preemption rates from production history feeding
+  `-profiles-file` automatically, profile decay/TTL, API exposure of
+  active profiles.
 
-### Phase 5 — Forecasting & capacity planning
-- Time-series over job history → duration/ETA prediction, queue-depth
-  capacity answers ("how many jobs fit"), spot-interruption forecasting per
-  pool from accumulated telemetry.
+### Phase 5 — Forecasting & capacity planning ✅
+- `GET /v1/analytics/forecast` (ADR-013): per-job ETA for non-terminal
+  leases (measured `telemetry.step_time_ms` preferred, per-SKU historical
+  average fallback, `step_time_source` distinguishes them), per-SKU
+  capacity answers (queued/active vs free units on non-stale nodes,
+  `fits_queued`), and per-GPU interruption stats (`preemptions`,
+  `preemption_rate_h`, `avg_recovery_dur_ms`) surfaced on both the forecast
+  `gpu_stats` and `/v1/analytics/summary` `GPURollup`.
+- Remaining: queue-aware placement (consume the same capacity math in the
+  scheduler), demand time-series (job submit rate over time), ETA
+  confidence intervals from step-time variance.
 
 ## Explicit non-goals (until demand demonstrated)
 - No GPU/cloud provisioning or capital spend.

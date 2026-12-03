@@ -64,6 +64,7 @@ type forecastJobView struct {
 	RemainingSteps    int      `json:"remaining_steps"`
 	StepTimeMs        float64  `json:"step_time_ms,omitempty"`
 	StepTimeStdMs     float64  `json:"step_time_std_ms,omitempty"`
+	StepAutocorr      *float64 `json:"step_autocorr,omitempty"`
 	StepTimeSource    string   `json:"step_time_source,omitempty"`
 	EtaSec            *float64 `json:"eta_sec"`
 	EtaSecUpper       *float64 `json:"eta_sec_upper"`
@@ -192,24 +193,37 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 			fv.EtaSec = &eta
 			fv.PredictedTotalSec = &total
 
-			// Approximate upper ETA bound: remaining steps at mean + 1.645
-			// standard deviations of observed step time (per-step
-			// independence assumed, so this is conservative). Std prefers
-			// the job's own heartbeat samples (>=3), else the pooled
+			// ETA upper bound: the sum of `remaining` step times has stddev
+			// sigma*sqrt(n*(1+rho)/(1-rho)) for lag-1 autocorrelation rho —
+			// O(sqrt(n)) rather than the old O(n) "every step at +1.645 sigma"
+			// bound. rho is estimated from the job's own retained step-time
+			// series (>=8 samples); 0 (independent steps) otherwise. Std
+			// prefers the job's own heartbeat samples (>=3), else the pooled
 			// per-SKU stddev from history.
 			stdMs := 0.0
-			if r, ok := rollups[job.JobID]; ok && r.StepTimeSamples >= 3 {
-				mean := r.StepTimeMsSum / float64(r.StepTimeSamples)
-				variance := r.StepTimeMsSqSum/float64(r.StepTimeSamples) - mean*mean
-				if variance > 0 {
-					stdMs = math.Sqrt(variance)
+			rho := 0.0
+			if r, ok := rollups[job.JobID]; ok {
+				if r.StepTimeSamples >= 3 {
+					mean := r.StepTimeMsSum / float64(r.StepTimeSamples)
+					variance := r.StepTimeMsSqSum/float64(r.StepTimeSamples) - mean*mean
+					if variance > 0 {
+						stdMs = math.Sqrt(variance)
+					}
 				}
-			} else if g, ok := gpuStats[fv.GPU]; ok {
-				stdMs = g.StepTimeStdMs
+				if len(r.StepSeries) >= 8 {
+					rho = lag1Autocorr(r.StepSeries)
+					fv.StepAutocorr = &rho
+				}
+			}
+			if stdMs == 0 {
+				if g, ok := gpuStats[fv.GPU]; ok {
+					stdMs = g.StepTimeStdMs
+				}
 			}
 			if stdMs > 0 {
 				fv.StepTimeStdMs = stdMs
-				upper := float64(remaining) * (stepMs + 1.645*stdMs) / 1000.0
+				effectiveN := float64(remaining) * (1 + rho) / (1 - rho)
+				upper := (float64(remaining)*stepMs + 1.645*stdMs*math.Sqrt(effectiveN)) / 1000.0
 				fv.EtaSecUpper = &upper
 			}
 		}
@@ -298,4 +312,39 @@ func (s *Server) handleAnalyticsProfiles(w http.ResponseWriter, r *http.Request)
 		return string(pi.GPU)+pi.Provider+pi.Region < string(pj.GPU)+pj.Provider+pj.Region
 	})
 	writeJSON(w, http.StatusOK, file)
+}
+
+// lag1Autocorr estimates the lag-1 autocorrelation of a step-time series,
+// clamped to [-0.95, 0.95] so the ETA bound's (1+rho)/(1-rho) variance
+// inflation factor stays finite. Returns 0 for degenerate (zero-variance)
+// series.
+func lag1Autocorr(series []float64) float64 {
+	n := len(series)
+	if n < 3 {
+		return 0
+	}
+	var mean float64
+	for _, v := range series {
+		mean += v
+	}
+	mean /= float64(n)
+	var num, denom float64
+	for i := 0; i < n-1; i++ {
+		d0 := series[i] - mean
+		d1 := series[i+1] - mean
+		num += d0 * d1
+		denom += d0 * d0
+	}
+	denom += (series[n-1] - mean) * (series[n-1] - mean)
+	if denom == 0 {
+		return 0
+	}
+	rho := num / denom
+	if rho > 0.95 {
+		return 0.95
+	}
+	if rho < -0.95 {
+		return -0.95
+	}
+	return rho
 }

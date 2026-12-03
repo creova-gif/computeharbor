@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/creova-gif/computeharbor/pkg/cost"
 	"github.com/creova-gif/computeharbor/pkg/history"
@@ -439,5 +441,131 @@ func TestAnalyticsWindowParameter(t *testing.T) {
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("windowed summary = %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestLag1Autocorr(t *testing.T) {
+	// Positively correlated (smoothly drifting) series.
+	rising := []float64{1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350}
+	if rho := lag1Autocorr(rising); rho <= 0 {
+		t.Fatalf("expected positive autocorr for drifting series, got %v", rho)
+	}
+	// Alternating series is negatively autocorrelated.
+	alt := []float64{1000, 2000, 1000, 2000, 1000, 2000, 1000, 2000}
+	if rho := lag1Autocorr(alt); rho >= 0 {
+		t.Fatalf("expected negative autocorr for alternating series, got %v", rho)
+	}
+	// Constant series has zero variance -> 0.
+	flat := []float64{1000, 1000, 1000, 1000}
+	if rho := lag1Autocorr(flat); rho != 0 {
+		t.Fatalf("expected 0 for constant series, got %v", rho)
+	}
+	// Too few samples -> 0.
+	if rho := lag1Autocorr([]float64{1, 2}); rho != 0 {
+		t.Fatalf("expected 0 for short series, got %v", rho)
+	}
+	// Clamped to [-0.95, 0.95].
+	perfect := []float64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
+	if rho := lag1Autocorr(perfect); rho > 0.95 || rho < -0.95 {
+		t.Fatalf("expected clamped rho, got %v", rho)
+	}
+}
+
+func TestAnalyticsForecastStepAutocorr(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	srv := New(coord)
+
+	histPath := filepath.Join(t.TempDir(), "history.jsonl")
+	store, err := history.Open(histPath)
+	if err != nil {
+		t.Fatalf("open history: %v", err)
+	}
+	srv.WithHistory(store)
+
+	// Submit, register a node, assign, and heartbeat so the job is RUNNING
+	// with measured telemetry.
+	post := func(path, body string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Org-ID", "org-a")
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code >= 300 {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+	post("/v1/jobs", `{"job_id":"job-a1","org_id":"org-a","gpu":"nvidia-h100-80gb","target_steps":100,"max_preemptions":2}`)
+	post("/v1/nodes", `{"node_id":"node-a1","org_id":"org-a","gpus":[{"gpu":"nvidia-h100-80gb","count":1}]}`)
+	post("/v1/jobs/job-a1/assign", `{"worker_node_id":"node-a1"}`)
+	post("/v1/jobs/job-a1/heartbeat",
+		`{"worker_node_id":"node-a1","telemetry":{"step":50,"step_time_ms":1000,"train_elapsed_sec":50}}`)
+	if err := store.Close(); err != nil {
+		t.Fatalf("close history: %v", err)
+	}
+
+	// Replay bypasses the heartbeat throttle: append an autocorrelated
+	// step-time series directly, then reopen.
+	series := []float64{1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450}
+	f, err := os.OpenFile(histPath, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatalf("open history for append: %v", err)
+	}
+	for _, ms := range series {
+		rec := history.Record{
+			TS:          time.Now().UTC(),
+			JobID:       "job-a1",
+			OrgID:       "org-a",
+			GPU:         "nvidia-h100-80gb",
+			Status:      "RUNNING",
+			TargetSteps: 100,
+			CurrentStep: 50,
+			StepTimeMs:  ms,
+		}
+		data, err := json.Marshal(rec)
+		if err != nil {
+			t.Fatalf("marshal record: %v", err)
+		}
+		if _, err := f.Write(append(data, '\n')); err != nil {
+			t.Fatalf("write record: %v", err)
+		}
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close history file: %v", err)
+	}
+
+	store2, err := history.Open(histPath)
+	if err != nil {
+		t.Fatalf("reopen history: %v", err)
+	}
+	defer store2.Close()
+	srv.WithHistory(store2)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/analytics/forecast", nil)
+	req.Header.Set("X-Org-ID", "org-a")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("forecast: %d %s", rec.Code, rec.Body.String())
+	}
+	var v forecastView
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("decode forecast: %v", err)
+	}
+	if len(v.Jobs) != 1 {
+		t.Fatalf("expected 1 job, got %+v", v.Jobs)
+	}
+	fj := v.Jobs[0]
+	if fj.StepAutocorr == nil || *fj.StepAutocorr <= 0 {
+		t.Fatalf("expected positive step_autocorr, got %+v", fj)
+	}
+	if fj.EtaSecUpper == nil || *fj.EtaSecUpper <= *fj.EtaSec {
+		t.Fatalf("expected eta_sec_upper > eta_sec, got %+v", fj)
+	}
+	// sqrt-scaled bound: remaining=50, mean~1225ms, std~141ms, rho~0.9 ->
+	// upper ~ 50*1.225 + 1.645*0.141*sqrt(50*19) ~= 61.3 + 22.6 = ~84s,
+	// far below the old O(n) bound of ~50*(1.225+1.645*0.141) ~= 98.8s.
+	if *fj.EtaSecUpper > 95 {
+		t.Fatalf("expected tightened sqrt-scaled upper bound, got %v", *fj.EtaSecUpper)
 	}
 }

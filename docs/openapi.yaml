@@ -1563,6 +1563,10 @@ components:
           type: number
           format: double
           description: Observed step-time standard deviation (job's own samples preferred, else per-SKU pooled).
+        step_autocorr:
+          type: number
+          format: double
+          description: Lag-1 autocorrelation of the job's retained step-time series (clamped [-0.95, 0.95]); absent with fewer than 8 samples.
         step_time_source:
           type: string
           enum: [measured, historical]
@@ -1575,7 +1579,7 @@ components:
           type: number
           format: double
           nullable: true
-          description: Approximate upper ETA bound at mean + 1.645 sigma of observed step time; absent when no variance data exists.
+          description: Upper ETA bound — remaining steps at mean step time plus 1.645 sigma of the step-time sum (sqrt-scaled by remaining count and step autocorrelation); absent when no variance data exists.
         predicted_total_sec:
           type: number
           format: double

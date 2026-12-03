@@ -106,7 +106,11 @@ observed compute seconds.
   --pool` registers node inventory once, then polls QUEUED/MIGRATING jobs,
   triggers cost-aware auto-assign, and adopts whatever lands on it within
   per-SKU capacity (ADR-014).
-- Remaining: ETA bound refinement (per-step autocorrelation).
+- Shipped addendum: autocorrelation-aware ETA bound — `JobRollup` retains
+  the last 512 step-time samples per job; `eta_sec_upper` is now the
+  sqrt-scaled sum bound `n*mean + 1.645*sigma*sqrt(n*(1+rho)/(1-rho))`
+  with lag-1 autocorrelation `step_autocorr` (ADR-013 addendum 5). Every
+  roadmap item is now shipped.
 
 ## Explicit non-goals (until demand demonstrated)
 - No GPU/cloud provisioning or capital spend.

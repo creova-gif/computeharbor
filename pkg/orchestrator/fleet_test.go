@@ -188,6 +188,48 @@ func TestAutoAssignPrefersOrgNodeAndFreeCapacity(t *testing.T) {
 	}
 }
 
+func TestAutoAssignPlacementScore(t *testing.T) {
+	c := NewCoordinator()
+	fixed := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	c.WithClock(func() time.Time { return fixed })
+
+	// Scorer charges by node label suffix: "cheap" beats " pricey ";
+	// unlabeled nodes are unscored.
+	c.WithPlacementScorer(func(node WorkerNode, _ JobLease) (float64, bool) {
+		if node.Labels["pool"] == "cheap" {
+			return 1.0, true
+		}
+		if node.Labels["pool"] == "pricey" {
+			return 9.0, true
+		}
+		return 0, false
+	})
+
+	cheap := testNode("n-cheap", "", NodeGPU{GPU: cost.GPUA100_80G, Count: 1})
+	cheap.Labels = map[string]string{"pool": "cheap"}
+	pricey := testNode("n-pricey", "", NodeGPU{GPU: cost.GPUA100_80G, Count: 4})
+	pricey.Labels = map[string]string{"pool": "pricey"}
+	unlabeled := testNode("n-unlabeled", "", NodeGPU{GPU: cost.GPUA100_80G, Count: 8})
+	for _, n := range []WorkerNode{pricey, unlabeled, cheap} {
+		if _, err := c.RegisterNode(n); err != nil {
+			t.Fatalf("register %s: %v", n.NodeID, err)
+		}
+	}
+	if _, err := c.SubmitJob("job-1", "org-a", cost.GPUA100_80G, 100, 2); err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+
+	// Cheapest scored pool wins despite fewer free units; unscored and
+	// pricey nodes lose.
+	lease, err := c.AutoAssignWorker("job-1")
+	if err != nil {
+		t.Fatalf("auto-assign: %v", err)
+	}
+	if lease.WorkerNodeID != "n-cheap" {
+		t.Fatalf("expected cheapest scored node, got %q", lease.WorkerNodeID)
+	}
+}
+
 func TestAutoAssignSkipsStaleNodes(t *testing.T) {
 	c := NewCoordinator()
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)

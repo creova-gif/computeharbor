@@ -197,11 +197,18 @@ func (c *Coordinator) ListNodes(orgID string) []NodeView {
 	return out
 }
 
+// PlacementScore rates a candidate node for a job; lower scores win.
+// ok=false means the node has no cost model (unlabeled or uncatalogued
+// pool) and falls back to the capacity heuristic ordering.
+type PlacementScore func(node WorkerNode, job JobLease) (score float64, ok bool)
+
 // AutoAssignWorker schedules jobID onto the best registered node with free
 // capacity for the job's GPU SKU, then performs the standard assign
-// transition. Candidates must have been seen within nodeTTL. Selection prefers
-// org-owned nodes, then the node with the most free units of the required SKU
-// (bin-packing), then lowest node_id for determinism.
+// transition. Candidates must have been seen within nodeTTL. Selection
+// prefers org-owned nodes; within each ownership group, nodes with a
+// placement score rank by ascending cost (cheapest expected pool first),
+// then unscored nodes by most free units (bin-packing), then lowest
+// node_id for determinism.
 func (c *Coordinator) AutoAssignWorker(jobID string) (JobLease, error) {
 	var sink events.Sink
 	var evt *events.Event
@@ -227,6 +234,8 @@ func (c *Coordinator) AutoAssignWorker(jobID string) (JobLease, error) {
 		node    *WorkerNode
 		free    int
 		orgMine bool
+		score   float64
+		scored  bool
 	}
 	var candidates []candidate
 	for _, node := range c.nodes {
@@ -238,11 +247,18 @@ func (c *Coordinator) AutoAssignWorker(jobID string) (JobLease, error) {
 		}
 		free := c.nodeGPUFree(node, job.GPU)
 		if free > 0 {
-			candidates = append(candidates, candidate{
+			cand := candidate{
 				node:    node,
 				free:    free,
 				orgMine: node.OrgID == job.OrgID,
-			})
+			}
+			if c.placement != nil {
+				if score, ok := c.placement(cloneNode(node), *job); ok {
+					cand.score = score
+					cand.scored = true
+				}
+			}
+			candidates = append(candidates, cand)
 		}
 	}
 	if len(candidates) == 0 {
@@ -251,6 +267,12 @@ func (c *Coordinator) AutoAssignWorker(jobID string) (JobLease, error) {
 	sort.Slice(candidates, func(i, j int) bool {
 		if candidates[i].orgMine != candidates[j].orgMine {
 			return candidates[i].orgMine
+		}
+		if candidates[i].scored != candidates[j].scored {
+			return candidates[i].scored
+		}
+		if candidates[i].scored && candidates[i].score != candidates[j].score {
+			return candidates[i].score < candidates[j].score
 		}
 		if candidates[i].free != candidates[j].free {
 			return candidates[i].free > candidates[j].free

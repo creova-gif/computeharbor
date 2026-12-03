@@ -88,6 +88,51 @@ var regionalFleetCatalog = []RegionalPool{
 	{GPU: GPUH100_80G, Provider: "oci", Region: "uk-london-1", VRAMGB: 80, OnDemandHourlyUSD: 8.50, SpotHourlyUSD: 2.48, PreemptionRateH: 0.13, AvailabilityScore: 0.77},
 }
 
+// LookupRegionalPool returns the catalog pool for an exact
+// (gpu, provider, region) triple, matching the identity worker node labels
+// carry. ok=false means the pool is not in the catalog.
+func LookupRegionalPool(gpu GPUType, provider, region string) (RegionalPool, bool) {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	region = strings.TrimSpace(region)
+	for _, pool := range regionalFleetCatalog {
+		if pool.GPU == gpu && pool.Provider == provider && pool.Region == region {
+			return pool, true
+		}
+	}
+	return RegionalPool{}, false
+}
+
+// PoolStats resolves the preemption rate, availability, and recovery
+// seconds used for scoring: observed profile values when present and
+// sufficient, catalog constants otherwise.
+func (p RegionalPool) PoolStats(profiles *ProfileSet) (preemptionRate, availability, recoverySeconds float64) {
+	preemptionRate = p.PreemptionRateH
+	availability = p.AvailabilityScore
+	recoverySeconds = fleetRecoverySeconds
+	if profiles != nil {
+		if prof, ok := profiles.Lookup(p.GPU, p.Provider, p.Region); ok && prof.Samples >= MinProfileSamples {
+			if prof.PreemptionRateH > 0 {
+				preemptionRate = prof.PreemptionRateH
+			}
+			if prof.Availability > 0 {
+				availability = prof.Availability
+			}
+			if prof.RecoverySeconds > 0 {
+				recoverySeconds = prof.RecoverySeconds
+			}
+		}
+	}
+	return preemptionRate, availability, recoverySeconds
+}
+
+// EffectiveHourlyUSD is the spot hourly cost inflated by expected
+// checkpoint/restart overhead per expected preemption — the same math
+// RankFleet uses for composite scoring.
+func (p RegionalPool) EffectiveHourlyUSD(profiles *ProfileSet) float64 {
+	preemptionRate, _, recoverySeconds := p.PoolStats(profiles)
+	return p.SpotHourlyUSD * (1.0 + (preemptionRate*recoverySeconds)/3600.0)
+}
+
 // RankFleet filters regional spot pools by minimum VRAM, optional provider, and minimum
 // availability score, returning placements sorted by highest CompositeScore first.
 func RankFleet(minVRAMGB int, providerFilter string, minAvailability float64) ([]FleetPlacement, error) {
@@ -119,30 +164,13 @@ func RankFleetWithProfiles(minVRAMGB int, providerFilter string, minAvailability
 		if provider != "" && pool.Provider != provider {
 			continue
 		}
-		preemptionRate := pool.PreemptionRateH
-		availability := pool.AvailabilityScore
-		recoverySeconds := fleetRecoverySeconds
-		if profiles != nil {
-			if prof, ok := profiles.Lookup(pool.GPU, pool.Provider, pool.Region); ok && prof.Samples >= MinProfileSamples {
-				if prof.PreemptionRateH > 0 {
-					preemptionRate = prof.PreemptionRateH
-				}
-				if prof.Availability > 0 {
-					availability = prof.Availability
-				}
-				if prof.RecoverySeconds > 0 {
-					recoverySeconds = prof.RecoverySeconds
-				}
-			}
-		}
+		_, availability, _ := pool.PoolStats(profiles)
 
 		if availability < minAvailability {
 			continue
 		}
 
-		// Account for checkpoint/restart overhead per expected preemption.
-		recoveryMultiplier := 1.0 + (preemptionRate*recoverySeconds)/3600.0
-		effectiveHourly := pool.SpotHourlyUSD * recoveryMultiplier
+		effectiveHourly := pool.EffectiveHourlyUSD(profiles)
 
 		netSavingsFraction := 0.0
 		if pool.OnDemandHourlyUSD > 0 {

@@ -33,6 +33,26 @@ Add a fleet registry to the coordinator (`pkg/orchestrator/fleet.go`):
   `--shared-node`, and `--node-heartbeat-sec` (default 15s): it registers on
   startup and heartbeats in the background during the run.
 
+## Addendum: cost-aware placement scoring
+
+`Coordinator.WithPlacementScorer` lets the server inject a cost model
+into auto-assignment. The server's scorer maps a node's `provider`/`region`
+labels plus the job's GPU to a catalog `RegionalPool` via
+`cost.LookupRegionalPool` and scores it by `EffectiveHourlyUSD` — spot
+price inflated by expected preemption-recovery overhead, blended with
+observed `-profiles-file` stats (and, through the profiles export,
+organic telemetry). Lower score wins.
+
+Ordering within each ownership group is now: scored nodes by ascending
+cost, then unscored nodes by free units (bin-packing), then node_id.
+Org-owned nodes still win first, preserving the existing policy. Nodes
+without matching pool labels stay unscored and keep the pure capacity
+heuristic — behavior is unchanged for unlabeled fleets.
+
+The scorer runs under the coordinator lock and must not call back into
+the Coordinator; the server implementation only reads node labels and the
+immutable profile set.
+
 ## Consequences
 
 - First real scheduler: placement decisions are capacity- and
@@ -47,3 +67,4 @@ Add a fleet registry to the coordinator (`pkg/orchestrator/fleet.go`):
 - A worker only registers while running a job today; a persistent
   worker-pool daemon that registers, idles, and picks up auto-assigned jobs
   is future work.
+

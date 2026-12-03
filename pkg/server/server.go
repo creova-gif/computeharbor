@@ -313,11 +313,13 @@ type errorResponse struct {
 }
 
 type submitJobRequest struct {
-	JobID          string       `json:"job_id"`
-	OrgID          string       `json:"org_id"`
-	GPU            cost.GPUType `json:"gpu"`
-	TargetSteps    int          `json:"target_steps"`
-	MaxPreemptions int          `json:"max_preemptions"`
+	JobID          string          `json:"job_id"`
+	OrgID          string          `json:"org_id"`
+	GPU            cost.GPUType    `json:"gpu"`
+	TargetSteps    int             `json:"target_steps"`
+	MaxPreemptions int             `json:"max_preemptions"`
+	Workload       string          `json:"workload"`
+	Params         json.RawMessage `json:"params,omitempty"`
 }
 
 type assignWorkerRequest struct {
@@ -346,6 +348,8 @@ type jobLeaseResponse struct {
 	LastRecoveryDurMs int64                       `json:"last_recovery_dur_ms,omitempty"`
 	Telemetry         *orchestrator.JobTelemetry  `json:"telemetry,omitempty"`
 	ObservedActiveSec float64                     `json:"observed_active_sec,omitempty"`
+	Workload          string                      `json:"workload"`
+	Params            json.RawMessage             `json:"params,omitempty"`
 }
 
 // jobEventsResponse is the per-job lifecycle event timeline served by
@@ -373,6 +377,10 @@ func toJobLeaseResponse(lease orchestrator.JobLease) jobLeaseResponse {
 		LastRecoveryDurMs: lease.LastRecoveryDurMs,
 		Telemetry:         lease.Telemetry,
 		ObservedActiveSec: lease.ObservedTrainingSeconds(),
+		Workload:          lease.Workload,
+	}
+	if len(lease.Params) > 0 {
+		resp.Params = append(json.RawMessage(nil), lease.Params...)
 	}
 	if !lease.LastHeartbeatAt.IsZero() {
 		t := lease.LastHeartbeatAt
@@ -424,8 +432,20 @@ func (s *Server) handleSubmitJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "max_preemptions cannot be negative")
 		return
 	}
+	if _, ok := orchestrator.NormalizeWorkload(req.Workload); !ok {
+		writeError(w, http.StatusUnprocessableEntity, "workload must be \"training\" or \"batch_inference\"")
+		return
+	}
+	if len(req.Params) > 0 {
+		var probe map[string]json.RawMessage
+		if err := json.Unmarshal(req.Params, &probe); err != nil || probe == nil {
+			writeError(w, http.StatusUnprocessableEntity, "params must be a JSON object")
+			return
+		}
+	}
 
-	lease, err := s.coord.SubmitJob(req.JobID, req.OrgID, req.GPU, req.TargetSteps, req.MaxPreemptions)
+	lease, err := s.coord.SubmitJob(req.JobID, req.OrgID, req.GPU, req.TargetSteps, req.MaxPreemptions,
+		orchestrator.WithWorkload(req.Workload, req.Params))
 	if err != nil {
 		writeDomainError(w, err)
 		return

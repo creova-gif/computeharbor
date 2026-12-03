@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Job Event Timeline (`pkg/history`, `pkg/server`):** New `GET /v1/jobs/{id}/events` returns the job's retained lifecycle event series (submit, assign, checkpoint, preemption, terminal states, throttled heartbeat snapshots), oldest first, capped at 256 records/job and rebuilt on replay. Powers the console job-detail lease timeline with real events.
 - **Cost & Workload Report (`pkg/server/ui.go`):** New Report view in `/ui` — document-style, print/PDF-friendly report combining analytics summary (jobs by status, per-GPU and per-pool outcomes), forecast demand windows, and the billing ledger, with an All/24h/7d/30d history window selector.
+- **Batch Inference Workload (`pkg/orchestrator`, `pkg/server`, `pkg/history`, `worker/`, `pkg/server/ui.go`):** `POST /v1/jobs` accepts `workload` (`training` default | `batch_inference`) and a pass-through `params` object; `target_steps` is the record count for inference. The worker daemon runs `BatchInferenceRunner` under the standard lease lifecycle — heartbeats report records processed, periodic checkpoint commits carry the batch cursor, and the final commit completes the job — in both single-job and `--pool` modes. Console submit modal gains a workload selector with params JSON, and jobs show a workload badge (ADR-015).
 
 ## [0.2.6] - 2026-12-03
 

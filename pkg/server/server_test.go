@@ -32,6 +32,8 @@ type leaseDTO struct {
 	LatestCheckpoint  *orchestrator.CheckpointRef `json:"latest_checkpoint"`
 	LastHeartbeatAt   *time.Time                  `json:"last_heartbeat_at"`
 	LastRecoveryDurMs int64                       `json:"last_recovery_dur_ms"`
+	Workload          string                      `json:"workload"`
+	Params            json.RawMessage             `json:"params"`
 }
 
 func doJSON(t *testing.T, srv http.Handler, method, path, orgID string, body any) *httptest.ResponseRecorder {
@@ -933,6 +935,62 @@ func TestListJobsFilterAndPagination(t *testing.T) {
 		}
 		if !strings.Contains(rec.Body.String(), tc.wantMsg) {
 			t.Fatalf("GET /v1/jobs%s body = %q, want %q", tc.query, rec.Body.String(), tc.wantMsg)
+		}
+	}
+}
+
+func TestSubmitJobWorkload(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	srv := server.New(coord)
+
+	// batch_inference round-trips workload + params.
+	rec := doJSON(t, srv, http.MethodPost, "/v1/jobs", "", map[string]any{
+		"job_id":          "job-inf-1",
+		"org_id":          "org-alpha",
+		"gpu":             string(cost.GPUA100_40G),
+		"target_steps":    500,
+		"max_preemptions": 2,
+		"workload":        "batch_inference",
+		"params":          map[string]any{"batch_size": 16, "seed": 7},
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("submit status = %d (%s), want 201", rec.Code, rec.Body.String())
+	}
+	lease := decodeLease(t, rec)
+	if lease.Workload != "batch_inference" {
+		t.Fatalf("workload = %q, want batch_inference", lease.Workload)
+	}
+	var params map[string]any
+	if err := json.Unmarshal(lease.Params, &params); err != nil {
+		t.Fatalf("params decode: %v (%s)", err, lease.Params)
+	}
+	if params["batch_size"].(float64) != 16 {
+		t.Fatalf("params.batch_size = %v, want 16", params["batch_size"])
+	}
+
+	// Omitted workload defaults to training.
+	rec = doJSON(t, srv, http.MethodPost, "/v1/jobs", "", map[string]any{
+		"job_id":          "job-train-1",
+		"org_id":          "org-alpha",
+		"gpu":             string(cost.GPUA100_40G),
+		"target_steps":    10,
+		"max_preemptions": 1,
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("submit status = %d (%s), want 201", rec.Code, rec.Body.String())
+	}
+	if lease := decodeLease(t, rec); lease.Workload != "training" {
+		t.Fatalf("default workload = %q, want training", lease.Workload)
+	}
+
+	// Invalid workload and non-object params are rejected.
+	for _, body := range []map[string]any{
+		{"job_id": "job-bad-1", "org_id": "org-alpha", "gpu": string(cost.GPUA100_40G), "target_steps": 1, "max_preemptions": 0, "workload": "eval"},
+		{"job_id": "job-bad-2", "org_id": "org-alpha", "gpu": string(cost.GPUA100_40G), "target_steps": 1, "max_preemptions": 0, "workload": "batch_inference", "params": []any{1, 2}},
+	} {
+		rec = doJSON(t, srv, http.MethodPost, "/v1/jobs", "", body)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("submit %+v status = %d, want 422", body["job_id"], rec.Code)
 		}
 	}
 }

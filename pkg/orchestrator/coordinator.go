@@ -1,6 +1,7 @@
 package orchestrator
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -57,6 +58,28 @@ type JobTelemetry struct {
 	ReportedAt      time.Time `json:"reported_at"`
 }
 
+// Workload kinds a job lease can carry. Empty or WorkloadTraining is the
+// default LoRA fine-tune; WorkloadBatchInference runs the deterministic
+// checkpointed batch-inference runner where TargetSteps is the record
+// count to process.
+const (
+	WorkloadTraining       = "training"
+	WorkloadBatchInference = "batch_inference"
+)
+
+// NormalizeWorkload maps an empty workload string to WorkloadTraining and
+// reports whether the value is a recognized workload kind.
+func NormalizeWorkload(w string) (string, bool) {
+	switch w {
+	case "", WorkloadTraining:
+		return WorkloadTraining, true
+	case WorkloadBatchInference:
+		return WorkloadBatchInference, true
+	default:
+		return "", false
+	}
+}
+
 type JobLease struct {
 	JobID             string
 	OrgID             string
@@ -74,6 +97,13 @@ type JobLease struct {
 	LastRecoveryDurMs int64
 	Telemetry         *JobTelemetry
 	ObservedActiveSec float64
+	// Workload is the job kind (training or batch_inference); empty in
+	// snapshots written before workloads existed and treated as training.
+	Workload string
+	// Params carries workload-specific options as a raw JSON object
+	// (e.g. batch_inference prompts_file, batch_size, seed). Nil for
+	// training jobs.
+	Params json.RawMessage
 }
 
 // ObservedTrainingSeconds returns measured active training seconds across all
@@ -171,12 +201,44 @@ func (c *Coordinator) newEvent(eventType events.EventType, lease JobLease) event
 	}
 }
 
-func (c *Coordinator) SubmitJob(jobID, orgID string, gpu cost.GPUType, targetSteps, maxPreemptions int) (JobLease, error) {
+// SubmitJobOption customizes job submission.
+type SubmitJobOption func(*submitJobConfig)
+
+type submitJobConfig struct {
+	workload string
+	params   json.RawMessage
+}
+
+// WithWorkload sets the job workload kind and its params object. workload
+// must be "training" (default) or "batch_inference"; params must be a
+// valid JSON object or nil.
+func WithWorkload(workload string, params json.RawMessage) SubmitJobOption {
+	return func(c *submitJobConfig) {
+		c.workload = workload
+		c.params = params
+	}
+}
+
+func (c *Coordinator) SubmitJob(jobID, orgID string, gpu cost.GPUType, targetSteps, maxPreemptions int, opts ...SubmitJobOption) (JobLease, error) {
 	if jobID == "" || orgID == "" || targetSteps <= 0 || maxPreemptions < 0 {
 		return JobLease{}, fmt.Errorf("%w: invalid job parameters", ErrInvalidTransition)
 	}
 	if _, err := cost.LookupQuote(gpu); err != nil {
 		return JobLease{}, err
+	}
+	cfg := submitJobConfig{}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	workload, ok := NormalizeWorkload(cfg.workload)
+	if !ok {
+		return JobLease{}, fmt.Errorf("%w: unknown workload %q", ErrInvalidTransition, cfg.workload)
+	}
+	if len(cfg.params) > 0 {
+		var probe map[string]json.RawMessage
+		if err := json.Unmarshal(cfg.params, &probe); err != nil || probe == nil {
+			return JobLease{}, fmt.Errorf("%w: params must be a JSON object", ErrInvalidTransition)
+		}
 	}
 
 	var sink events.Sink
@@ -202,6 +264,10 @@ func (c *Coordinator) SubmitJob(jobID, orgID string, gpu cost.GPUType, targetSte
 		TargetSteps:    targetSteps,
 		MaxPreemptions: maxPreemptions,
 		UpdatedAt:      c.now(),
+		Workload:       workload,
+	}
+	if len(cfg.params) > 0 {
+		lease.Params = append(json.RawMessage(nil), cfg.params...)
 	}
 	c.jobs[jobID] = lease
 	cloned := cloneLease(lease)
@@ -526,6 +592,7 @@ func (c *Coordinator) Stats() CoordinatorStats {
 
 func cloneLease(src *JobLease) JobLease {
 	out := *src
+	out.Workload, _ = NormalizeWorkload(src.Workload)
 	if src.LatestCheckpoint != nil {
 		cp := *src.LatestCheckpoint
 		out.LatestCheckpoint = &cp
@@ -533,6 +600,9 @@ func cloneLease(src *JobLease) JobLease {
 	if src.Telemetry != nil {
 		t := *src.Telemetry
 		out.Telemetry = &t
+	}
+	if src.Params != nil {
+		out.Params = append(json.RawMessage(nil), src.Params...)
 	}
 	return out
 }

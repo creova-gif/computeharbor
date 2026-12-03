@@ -353,6 +353,12 @@ const uiHTML = `<!DOCTYPE html>
   .form-msg { font-size: 12px; font-family: var(--font-mono); margin-top: 10px; min-height: 16px; }
   .form-msg.err { color: #E08A72; }
   .form-msg.ok { color: var(--patina-bright); }
+  .wl-badge {
+    display: inline-block; margin-left: 8px; padding: 1px 7px;
+    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.06em;
+    color: var(--ochre); border: 1px solid rgba(192,138,40,0.4); border-radius: 8px;
+    vertical-align: 1px; text-transform: uppercase;
+  }
 
   .footer {
     margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--hairline);
@@ -787,8 +793,8 @@ const uiHTML = `<!DOCTYPE html>
 <!-- Submit job modal -->
 <div id="submit-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="submit-title">
   <div class="modal">
-    <h2 id="submit-title">New fine-tuning job</h2>
-    <div class="sub">Submit a LoRA spot lease — the scheduler places it on the cheapest measured pool with capacity.</div>
+    <h2 id="submit-title">New job</h2>
+    <div class="sub" id="submit-sub">Submit a spot lease — the scheduler places it on the cheapest measured pool with capacity.</div>
     <form id="submit-form">
       <div class="form-grid">
         <div class="full">
@@ -796,17 +802,28 @@ const uiHTML = `<!DOCTYPE html>
           <input id="f-job-id" type="text" required placeholder="job-001" autocomplete="off">
         </div>
         <div>
+          <label for="f-workload">Workload</label>
+          <select id="f-workload">
+            <option value="training">training — LoRA fine-tune</option>
+            <option value="batch_inference">batch_inference — records</option>
+          </select>
+        </div>
+        <div>
           <label for="f-gpu">GPU SKU</label>
           <input id="f-gpu" type="text" list="gpu-list" required placeholder="nvidia-a100-80gb" autocomplete="off">
           <datalist id="gpu-list"></datalist>
         </div>
         <div>
-          <label for="f-steps">Target steps</label>
+          <label for="f-steps" id="f-steps-label">Target steps</label>
           <input id="f-steps" type="number" min="1" value="30" required>
         </div>
         <div>
           <label for="f-preempt">Max preemptions</label>
           <input id="f-preempt" type="number" min="0" value="3" required>
+        </div>
+        <div class="full" id="f-params-wrap" hidden>
+          <label for="f-params">Params (JSON, optional)</label>
+          <input id="f-params" type="text" placeholder='{"prompts_file":"/data/prompts.json","batch_size":8,"seed":42}' autocomplete="off">
         </div>
       </div>
       <div id="submit-msg" class="form-msg"></div>
@@ -1119,11 +1136,19 @@ const uiHTML = `<!DOCTYPE html>
       var etaCell = document.createElement("span");
       etaCell.className = "dim";
       etaCell.textContent = fc && fc.eta_sec != null ? fmtEta(fc.eta_sec) : "—";
+      var jobCell = document.createElement("span");
+      jobCell.textContent = job.job_id;
+      if (job.workload && job.workload !== "training") {
+        var badge = document.createElement("span");
+        badge.className = "wl-badge";
+        badge.textContent = job.workload;
+        jobCell.appendChild(badge);
+      }
       var tr = document.createElement("tr");
       tr.className = "job-row";
       tr.setAttribute("data-job", job.job_id);
       [
-        job.job_id, statusPill(job.status), job.gpu,
+        jobCell, statusPill(job.status), job.gpu,
         job.worker_node_id || "—",
         (job.current_step || 0) + " / " + (job.target_steps || 0),
         etaCell,
@@ -1248,6 +1273,7 @@ const uiHTML = `<!DOCTYPE html>
 
       leaseEl.textContent = "";
       kv(leaseEl, "job_id", job.job_id);
+      kv(leaseEl, "workload", job.workload || "training", job.workload && job.workload !== "training" ? "warn" : "");
       kv(leaseEl, "gpu", job.gpu);
       kv(leaseEl, "worker_node_id", job.worker_node_id || "—");
       kv(leaseEl, "target_steps", String(job.target_steps || 0));
@@ -1316,10 +1342,11 @@ const uiHTML = `<!DOCTYPE html>
   }
 
   function renderSynthesizedTimeline(el, job) {
+    var unit = job.workload === "batch_inference" ? "records" : "steps";
     var nodes = [
       { label: "SUBMITTED", detail: job.updated_at ? new Date(job.updated_at).toLocaleTimeString() : "—", cls: "done" },
       { label: "ASSIGNED", detail: job.worker_node_id || "—", cls: job.worker_node_id ? "done" : "" },
-      { label: "TRAINING", detail: (job.current_step || 0) + "/" + (job.target_steps || 0) + " steps", cls: job.status === "RUNNING" || job.status === "COMPLETED" ? "done" : "" },
+      { label: "TRAINING", detail: (job.current_step || 0) + "/" + (job.target_steps || 0) + " " + unit, cls: job.status === "RUNNING" || job.status === "COMPLETED" ? "done" : "" },
       { label: "PREEMPTED ×" + (job.preemption_count || 0), detail: job.last_recovery_dur_ms ? "recovered " + job.last_recovery_dur_ms + "ms" : "—", cls: (job.preemption_count || 0) > 0 && !!job.last_recovery_dur_ms ? "warn" : "" },
       { label: "CHECKPOINT", detail: job.latest_checkpoint ? "step " + job.latest_checkpoint.step : "—", cls: job.latest_checkpoint ? "done" : "" },
       { label: job.status, detail: job.status === "COMPLETED" ? "done" : "", cls: job.status === "COMPLETED" ? "done" : (["RUNNING", "QUEUED", "MIGRATING", "CHECKPOINTING"].indexOf(job.status) >= 0 ? "now" : "") }
@@ -1363,7 +1390,8 @@ const uiHTML = `<!DOCTYPE html>
     if (!terminal && named.length > 0) {
       var live = events.slice().reverse().find(function (ev) { return !ev.event && ev.status === "RUNNING"; });
       if (live) {
-        el.appendChild(timelineNode("TRAINING", "step " + (live.current_step || 0) + "/" + (job.target_steps || 0), "now"));
+        var unit = job.workload === "batch_inference" ? "records" : "steps";
+        el.appendChild(timelineNode("TRAINING", (live.current_step || 0) + "/" + (job.target_steps || 0) + " " + unit, "now"));
       }
     }
   }
@@ -1715,6 +1743,18 @@ const uiHTML = `<!DOCTYPE html>
   });
   modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
 
+  var workloadSel = document.getElementById("f-workload");
+  function syncWorkloadFields() {
+    var inf = workloadSel.value === "batch_inference";
+    document.getElementById("f-params-wrap").hidden = !inf;
+    document.getElementById("f-steps-label").textContent = inf ? "Records to process" : "Target steps";
+    document.getElementById("submit-sub").textContent = inf
+      ? "Batch inference lease — the runner checkpoints its cursor and resumes after preemption. target = record count."
+      : "Submit a spot lease — the scheduler places it on the cheapest measured pool with capacity.";
+  }
+  workloadSel.addEventListener("change", syncWorkloadFields);
+  syncWorkloadFields();
+
   document.getElementById("submit-form").addEventListener("submit", async function (e) {
     e.preventDefault();
     var msg = document.getElementById("submit-msg");
@@ -1726,8 +1766,23 @@ const uiHTML = `<!DOCTYPE html>
       org_id: orgId(),
       gpu: document.getElementById("f-gpu").value.trim(),
       target_steps: parseInt(document.getElementById("f-steps").value, 10),
-      max_preemptions: parseInt(document.getElementById("f-preempt").value, 10)
+      max_preemptions: parseInt(document.getElementById("f-preempt").value, 10),
+      workload: workloadSel.value
     };
+    var paramsRaw = document.getElementById("f-params").value.trim();
+    if (paramsRaw) {
+      try {
+        payload.params = JSON.parse(paramsRaw);
+        if (typeof payload.params !== "object" || payload.params === null || Array.isArray(payload.params)) {
+          throw new Error("params must be a JSON object");
+        }
+      } catch (err) {
+        msg.textContent = "Params is not valid JSON: " + err.message;
+        msg.className = "form-msg err";
+        go.disabled = false;
+        return;
+      }
+    }
     try {
       var res = await fetch("/v1/jobs", {
         method: "POST",

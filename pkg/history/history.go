@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -62,6 +63,12 @@ type JobRollup struct {
 	Record
 	FirstSeen time.Time `json:"first_seen"`
 	LastSeen  time.Time `json:"last_seen"`
+
+	// Step-time sample accumulators for ETA confidence bounds, pooled over
+	// every recorded heartbeat for this job. Not serialized.
+	StepTimeMsSum   float64 `json:"-"`
+	StepTimeMsSqSum float64 `json:"-"`
+	StepTimeSamples int     `json:"-"`
 }
 
 // Summary aggregates per-org job history for the analytics endpoint.
@@ -87,7 +94,25 @@ type GPURollup struct {
 	ObservedActiveSec float64 `json:"observed_active_sec"`
 	PreemptionRateH   float64 `json:"preemption_rate_h"`
 	AvgStepTimeMs     float64 `json:"avg_step_time_ms"`
+	StepTimeStdMs     float64 `json:"step_time_std_ms"`
 	AvgRecoveryDurMs  float64 `json:"avg_recovery_dur_ms"`
+}
+
+// EventRecord is a lifecycle event retained for demand time-series queries.
+type EventRecord struct {
+	TS    time.Time `json:"ts"`
+	OrgID string    `json:"org_id"`
+	Event string    `json:"event"`
+}
+
+// DemandStats counts lifecycle events in trailing windows for capacity
+// planning: submit/completion rates and preemption frequency.
+type DemandStats struct {
+	Submits1h      int `json:"submits_1h"`
+	Submits24h     int `json:"submits_24h"`
+	Completions1h  int `json:"completions_1h"`
+	Completions24h int `json:"completions_24h"`
+	Preemptions24h int `json:"preemptions_24h"`
 }
 
 // Store appends lease snapshots to a JSONL file and maintains a latest-per-job
@@ -98,6 +123,7 @@ type Store struct {
 	path      string
 	jobs      map[string]*JobRollup
 	lastPlain map[string]time.Time
+	events    []EventRecord
 }
 
 // Open opens (creating if needed) the history file at path and replays it to
@@ -172,6 +198,14 @@ func (s *Store) apply(rec Record) {
 	}
 	job.Record = rec
 	job.LastSeen = rec.TS
+	if rec.StepTimeMs > 0 {
+		job.StepTimeMsSum += rec.StepTimeMs
+		job.StepTimeMsSqSum += rec.StepTimeMs * rec.StepTimeMs
+		job.StepTimeSamples++
+	}
+	if rec.Event != "" {
+		s.events = append(s.events, EventRecord{TS: rec.TS, OrgID: rec.OrgID, Event: rec.Event})
+	}
 	if rec.Event == "" {
 		s.lastPlain[rec.JobID] = rec.TS
 	}
@@ -265,6 +299,9 @@ func (s *Store) Summary(orgID string) Summary {
 	var stepTimeSum, stepTimeN, recoverySum, recoveryN float64
 	gpuStepTimeSum := make(map[string]float64)
 	gpuStepTimeN := make(map[string]int)
+	gpuStepSqSum := make(map[string]float64)
+	gpuStepSampleN := make(map[string]int)
+	gpuStepSampleSum := make(map[string]float64)
 	gpuRecoverySum := make(map[string]float64)
 	gpuRecoveryN := make(map[string]int)
 	for _, j := range jobs {
@@ -289,6 +326,11 @@ func (s *Store) Summary(orgID string) Summary {
 			stepTimeN++
 			gpuStepTimeSum[j.GPU] += j.StepTimeMs
 			gpuStepTimeN[j.GPU]++
+		}
+		if j.StepTimeSamples > 0 {
+			gpuStepSampleSum[j.GPU] += j.StepTimeMsSum
+			gpuStepSqSum[j.GPU] += j.StepTimeMsSqSum
+			gpuStepSampleN[j.GPU] += j.StepTimeSamples
 		}
 		if j.LastRecoveryDurMs > 0 {
 			recoverySum += float64(j.LastRecoveryDurMs)
@@ -316,12 +358,54 @@ func (s *Store) Summary(orgID string) Summary {
 		if n := gpuRecoveryN[gpu]; n > 0 {
 			g.AvgRecoveryDurMs = gpuRecoverySum[gpu] / float64(n)
 		}
+		if n := gpuStepSampleN[gpu]; n > 1 {
+			mean := gpuStepSampleSum[gpu] / float64(n)
+			variance := gpuStepSqSum[gpu]/float64(n) - mean*mean
+			if variance > 0 {
+				g.StepTimeStdMs = math.Sqrt(variance)
+			}
+		}
 		sum.GPUBreakdown[gpu] = g
 	}
 	if recoveryN > 0 {
 		sum.AvgRecoveryDurMs = recoverySum / recoveryN
 	}
 	return sum
+}
+
+// Demand returns lifecycle event counts in trailing 1h/24h windows for
+// orgID, used by the forecast endpoint for queue-depth and submit-rate
+// capacity planning. Events older than 24h are ignored.
+func (s *Store) Demand(orgID string) DemandStats {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := time.Now().UTC()
+	var d DemandStats
+	for _, e := range s.events {
+		if e.OrgID != orgID {
+			continue
+		}
+		age := now.Sub(e.TS)
+		if age > 24*time.Hour {
+			continue
+		}
+		switch e.Event {
+		case "job.submitted":
+			d.Submits24h++
+			if age <= time.Hour {
+				d.Submits1h++
+			}
+		case "job.completed", "job.failed", "job.cancelled":
+			d.Completions24h++
+			if age <= time.Hour {
+				d.Completions1h++
+			}
+		case "job.preempted":
+			d.Preemptions24h++
+		}
+	}
+	return d
 }
 
 // compact rewrites the file keeping only the most recent recordsKeptPerJob

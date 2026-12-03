@@ -192,6 +192,64 @@ func TestAnalyticsForecastEndpoint(t *testing.T) {
 		t.Fatalf("expected gpu stats with avg step 1000, got %+v", g)
 	}
 
+	// Second job on the same node (count=2 leaves one free unit) with a very
+	// different step time -> pooled per-SKU stddev -> eta_sec_upper via the
+	// GPU fallback (each job has only one step-time sample).
+	submit2 := httptest.NewRequest(http.MethodPost, "/v1/jobs", strings.NewReader(
+		`{"job_id":"job-f2","org_id":"org-a","gpu":"nvidia-h100-80gb","target_steps":10,"max_preemptions":2}`))
+	submit2.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, submit2)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("submit2: %d %s", rec.Code, rec.Body.String())
+	}
+	assign2 := httptest.NewRequest(http.MethodPost, "/v1/jobs/job-f2/assign",
+		strings.NewReader(`{"worker_node_id":""}`))
+	assign2.Header.Set("Content-Type", "application/json")
+	assign2.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, assign2)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("auto-assign2: %d %s", rec.Code, rec.Body.String())
+	}
+	hb2 := httptest.NewRequest(http.MethodPost, "/v1/jobs/job-f2/heartbeat",
+		strings.NewReader(`{"worker_node_id":"node-f1","telemetry":{"step":5,"step_time_ms":3000,"train_elapsed_sec":15}}`))
+	hb2.Header.Set("Content-Type", "application/json")
+	hb2.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, hb2)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("heartbeat2: %d %s", rec.Code, rec.Body.String())
+	}
+
+	v = forecast()
+	if len(v.Jobs) != 2 {
+		t.Fatalf("expected 2 forecast jobs, got %+v", v.Jobs)
+	}
+	var f1 *forecastJobView
+	for i := range v.Jobs {
+		if v.Jobs[i].JobID == "job-f1" {
+			f1 = &v.Jobs[i]
+		}
+	}
+	if f1 == nil || f1.EtaSecUpper == nil || *f1.EtaSecUpper <= *f1.EtaSec {
+		t.Fatalf("expected eta_sec_upper > eta_sec, got %+v", f1)
+	}
+	if f1.StepTimeStdMs <= 0 {
+		t.Fatalf("expected pooled step std, got %+v", f1)
+	}
+	// Pooled samples {1000, 3000}: mean 2000, std 1000.
+	wantStd := 1000.0
+	if f1.StepTimeStdMs != wantStd {
+		t.Fatalf("expected std %v, got %v", wantStd, f1.StepTimeStdMs)
+	}
+	if v.GPUStats["nvidia-h100-80gb"].StepTimeStdMs != wantStd {
+		t.Fatalf("expected gpu std %v, got %+v", wantStd, v.GPUStats["nvidia-h100-80gb"])
+	}
+	if v.Demand == nil || v.Demand.Submits24h != 2 || v.Demand.Submits1h != 2 {
+		t.Fatalf("expected 2 submits in demand windows, got %+v", v.Demand)
+	}
+
 	// Without history store the endpoint still answers (jobs + capacity only).
 	srv2 := New(orchestrator.NewCoordinator())
 	req := httptest.NewRequest(http.MethodGet, "/v1/analytics/forecast", nil)

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"math"
 	"net/http"
 	"sort"
 	"strings"
@@ -36,8 +37,10 @@ type forecastJobView struct {
 	TargetSteps       int      `json:"target_steps"`
 	RemainingSteps    int      `json:"remaining_steps"`
 	StepTimeMs        float64  `json:"step_time_ms,omitempty"`
+	StepTimeStdMs     float64  `json:"step_time_std_ms,omitempty"`
 	StepTimeSource    string   `json:"step_time_source,omitempty"`
 	EtaSec            *float64 `json:"eta_sec"`
+	EtaSecUpper       *float64 `json:"eta_sec_upper"`
 	PredictedTotalSec *float64 `json:"predicted_total_sec"`
 	PreemptionCount   int      `json:"preemption_count"`
 	ObservedActiveSec float64  `json:"observed_active_sec"`
@@ -62,6 +65,7 @@ type forecastView struct {
 	Jobs           []forecastJobView            `json:"jobs"`
 	Capacity       []capacitySKUView            `json:"capacity"`
 	GPUStats       map[string]history.GPURollup `json:"gpu_stats,omitempty"`
+	Demand         *history.DemandStats         `json:"demand,omitempty"`
 	HistoryEnabled bool                         `json:"history_enabled"`
 }
 
@@ -78,9 +82,15 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 	}
 
 	var gpuStats map[string]history.GPURollup
+	var rollups map[string]history.JobRollup
 	historyEnabled := s.historyStore != nil
 	if historyEnabled {
-		gpuStats = s.historyStore.Summary(orgID).GPUBreakdown
+		sum := s.historyStore.Summary(orgID)
+		gpuStats = sum.GPUBreakdown
+		rollups = make(map[string]history.JobRollup)
+		for _, j := range s.historyStore.Jobs(orgID) {
+			rollups[j.JobID] = j
+		}
 	}
 
 	view := forecastView{
@@ -90,6 +100,10 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 		Capacity:       []capacitySKUView{},
 		GPUStats:       gpuStats,
 		HistoryEnabled: historyEnabled,
+	}
+	if historyEnabled {
+		d := s.historyStore.Demand(orgID)
+		view.Demand = &d
 	}
 
 	queued := make(map[string]int)
@@ -143,6 +157,27 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 			total := fv.ObservedActiveSec + eta
 			fv.EtaSec = &eta
 			fv.PredictedTotalSec = &total
+
+			// Approximate upper ETA bound: remaining steps at mean + 1.645
+			// standard deviations of observed step time (per-step
+			// independence assumed, so this is conservative). Std prefers
+			// the job's own heartbeat samples (>=3), else the pooled
+			// per-SKU stddev from history.
+			stdMs := 0.0
+			if r, ok := rollups[job.JobID]; ok && r.StepTimeSamples >= 3 {
+				mean := r.StepTimeMsSum / float64(r.StepTimeSamples)
+				variance := r.StepTimeMsSqSum/float64(r.StepTimeSamples) - mean*mean
+				if variance > 0 {
+					stdMs = math.Sqrt(variance)
+				}
+			} else if g, ok := gpuStats[fv.GPU]; ok {
+				stdMs = g.StepTimeStdMs
+			}
+			if stdMs > 0 {
+				fv.StepTimeStdMs = stdMs
+				upper := float64(remaining) * (stepMs + 1.645*stdMs) / 1000.0
+				fv.EtaSecUpper = &upper
+			}
 		}
 		view.Jobs = append(view.Jobs, fv)
 	}

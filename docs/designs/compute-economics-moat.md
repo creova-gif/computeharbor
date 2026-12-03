@@ -83,9 +83,12 @@ observed compute seconds.
   `fits_queued`), and per-GPU interruption stats (`preemptions`,
   `preemption_rate_h`, `avg_recovery_dur_ms`) surfaced on both the forecast
   `gpu_stats` and `/v1/analytics/summary` `GPURollup`.
+- Shipped addendum: `eta_sec_upper`/`step_time_std_ms` (per-job then
+  pooled per-SKU step-time variance, mean + 1.645σ bound) and `demand`
+  submit/completion rates in trailing 1h/24h windows.
 - Remaining: queue-aware placement (consume the same capacity math in the
-  scheduler), demand time-series (job submit rate over time), ETA
-  confidence intervals from step-time variance.
+  scheduler), ETA bound refinement (per-step autocorrelation instead of
+  independence assumption).
 
 ## Explicit non-goals (until demand demonstrated)
 - No GPU/cloud provisioning or capital spend.

@@ -412,3 +412,32 @@ func TestAnalyticsProfilesEndpoint(t *testing.T) {
 		t.Fatalf("expected exact pool Lookup match, got %+v", set.Profiles())
 	}
 }
+
+func TestAnalyticsWindowParameter(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	srv := New(coord)
+	store, err := history.Open(filepath.Join(t.TempDir(), "history.jsonl"))
+	if err != nil {
+		t.Fatalf("open history: %v", err)
+	}
+	defer store.Close()
+	srv.WithHistory(store)
+
+	// Invalid duration -> 400.
+	req := httptest.NewRequest(http.MethodGet, "/v1/analytics/summary?window=bogus", nil)
+	req.Header.Set("X-Org-ID", "org-a")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("bad window = %d, want 400", rec.Code)
+	}
+
+	// Valid window -> 200 with empty summary.
+	req = httptest.NewRequest(http.MethodGet, "/v1/analytics/summary?window=720h", nil)
+	req.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("windowed summary = %d: %s", rec.Code, rec.Body.String())
+	}
+}

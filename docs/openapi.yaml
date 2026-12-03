@@ -575,12 +575,22 @@ paths:
       description: >-
         Returns accumulated compute intelligence from the durable job history
         store: job counts by status, observed active training seconds, average
-        step time and recovery latency, and a per-GPU breakdown. Requires the
-        control plane to be started with a history file (`-history-file`, or
-        `-state-file` which defaults history to `<state-file dir>/history.jsonl`).
+        step time and recovery latency, per-GPU breakdowns, and per-pool
+        breakdowns (`pool_breakdown`, keyed `gpu|provider|region` from worker
+        node labels). Requires the control plane to be started with a history
+        file (`-history-file`, or `-state-file` which defaults history to
+        `<state-file dir>/history.jsonl`). The optional `window` query
+        parameter (Go duration, e.g. `720h`) decays the aggregation to jobs
+        active within that period; absent means all retained history.
       operationId: getAnalyticsSummary
       parameters:
         - $ref: "#/components/parameters/OrgIDHeader"
+        - name: window
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Recency window as a Go duration (e.g. `720h`, `8760h`); only jobs with activity inside the window contribute.
       responses:
         "200":
           description: Organization job history analytics summary
@@ -613,10 +623,19 @@ paths:
         average as fallback), per-SKU queue-depth answers (queued/active jobs
         vs free units on non-stale nodes), and observed per-GPU interruption
         statistics when the history store is enabled. Works without history;
-        `gpu_stats` is then omitted and `history_enabled` is false.
+        `gpu_stats` is then omitted and `history_enabled` is false. The
+        optional `window` query parameter (Go duration, e.g. `720h`) bounds
+        the history-derived step-time fallbacks and `gpu_stats` to jobs
+        active within that period.
       operationId: getAnalyticsForecast
       parameters:
         - $ref: "#/components/parameters/OrgIDHeader"
+        - name: window
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Recency window as a Go duration (e.g. `720h`, `8760h`); only jobs with activity inside the window contribute to history-derived fields.
       responses:
         "200":
           description: Job forecasts and capacity answers
@@ -638,16 +657,24 @@ paths:
       summary: Export job history as a profiles-file document
       description: >-
         Returns accumulated job history as a document loadable directly via
-        `serve -profiles-file`: one SKU-scoped profile per GPU with observed
-        recovery seconds, preemption rate per active hour, and heartbeat
-        sample count. SKU-scoped profiles (empty provider/region) feed the
-        per-GPU cost ranking aggregation (`LookupGPU`) but never match
-        per-pool fleet ranking, which keeps catalog constants. Requires the
-        history store; 503 otherwise. `steps_per_sec` is intentionally
+        `serve -profiles-file`: one profile per `(gpu, provider, region)`
+        pool bucket with observed recovery seconds, preemption rate per
+        active hour, and heartbeat sample count. Labeled pools produce
+        per-pool profiles that feed fleet ranking and cost-aware
+        auto-placement; unlabeled pools produce SKU-scoped profiles for
+        per-GPU ranking. Pass `window` (e.g. `720h`) to decay stale
+        observations so only recently-active pools feed the ranker. Requires
+        the history store; 503 otherwise. `steps_per_sec` is intentionally
         omitted because organic step times are workload-dependent.
       operationId: getAnalyticsProfiles
       parameters:
         - $ref: "#/components/parameters/OrgIDHeader"
+        - name: window
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Recency window as a Go duration (e.g. `720h`, `8760h`); only jobs with activity inside the window contribute profiles.
       responses:
         "200":
           description: Profiles document in -profiles-file format

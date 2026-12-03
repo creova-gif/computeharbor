@@ -386,7 +386,24 @@ func poolAccFor(m map[string]*bucketAcc, key string) *bucketAcc {
 
 // Summary aggregates the latest-per-job rollups for orgID.
 func (s *Store) Summary(orgID string) Summary {
+	return s.SummaryWindow(orgID, time.Time{})
+}
+
+// SummaryWindow is Summary restricted to jobs whose last recorded activity
+// (LastSeen) is at or after since. A zero since includes all retained
+// history. This is the decay/TTL knob: callers pass e.g. now-30d so stale
+// pools stop influencing observed statistics.
+func (s *Store) SummaryWindow(orgID string, since time.Time) Summary {
 	jobs := s.Jobs(orgID)
+	if !since.IsZero() {
+		filtered := jobs[:0]
+		for _, j := range jobs {
+			if !j.LastSeen.Before(since) {
+				filtered = append(filtered, j)
+			}
+		}
+		jobs = filtered
+	}
 	sum := Summary{
 		OrgID:         orgID,
 		TotalJobs:     len(jobs),

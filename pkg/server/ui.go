@@ -305,8 +305,32 @@ const uiHTML = `<!DOCTYPE html>
   .tl-node.done::before { background: var(--patina); }
   .tl-node.done::after { background: var(--patina); }
   .tl-node.now::after { background: var(--ochre); }
+  .tl-node.warn::before { background: var(--ochre); }
+  .tl-node.warn::after { background: var(--ochre); }
+  .tl-node.bad::before { background: var(--rust); }
+  .tl-node.bad::after { background: var(--rust); }
   .tl-node .t { font-family: var(--font-mono); font-size: 10px; color: var(--text-low); margin-top: 8px; }
   .tl-node .d { font-family: var(--font-mono); font-size: 11px; color: var(--text-mid); margin-top: 2px; }
+
+  /* Report */
+  .report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  .report-title { font-family: var(--font-display); font-size: 22px; font-weight: 600; }
+  .report-sub { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); margin-top: 4px; }
+  .report-controls { display: flex; align-items: center; gap: 12px; }
+  .report-window { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--text-mid); }
+  .report-window select {
+    background: var(--bg-2); color: var(--text-hi); border: 1px solid var(--hairline);
+    border-radius: 6px; padding: 4px 8px; font-family: var(--font-mono); font-size: 11px;
+  }
+
+  @media print {
+    .sidebar, .controls, .footer, .report-controls { display: none !important; }
+    .topbar-right { display: none !important; }
+    .shell { display: block; }
+    .content { padding: 0; max-width: none; }
+    .panel { break-inside: avoid; }
+    body { background: #fff; }
+  }
 
   /* Submit modal */
   .modal-backdrop {
@@ -376,6 +400,9 @@ const uiHTML = `<!DOCTYPE html>
       </button>
       <button class="nav-btn" id="nav-gov" type="button" data-view="gov" title="Governance" aria-label="Governance">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.9 12.1L21 2m-4 2l3 3"/></svg>
+      </button>
+      <button class="nav-btn" id="nav-report" type="button" data-view="report" title="Report" aria-label="Report">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
       </button>
     </nav>
     <div class="spacer"></div>
@@ -626,6 +653,94 @@ const uiHTML = `<!DOCTYPE html>
           </section>
         </section>
 
+        <!-- ============ REPORT ============ -->
+        <section id="view-report" class="view" hidden aria-label="Cost and workload report">
+          <div class="report-head">
+            <div>
+              <div class="report-title">Cost &amp; Workload Report</div>
+              <div class="report-sub" id="report-sub">—</div>
+            </div>
+            <div class="report-controls">
+              <label class="report-window" for="report-window">
+                Window
+                <select id="report-window">
+                  <option value="">All history</option>
+                  <option value="24h">Last 24h</option>
+                  <option value="168h">Last 7d</option>
+                  <option value="720h">Last 30d</option>
+                </select>
+              </label>
+              <button id="report-print" class="btn ghost btn-sm" type="button">Print / PDF</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="report-kpis" aria-live="polite">
+            <div class="kpi"><div class="lbl">Jobs</div><div id="rpt-jobs" class="val">--</div><div id="rpt-jobs-sub" class="sub2">in window</div></div>
+            <div class="kpi"><div class="lbl">Completed</div><div id="rpt-completed" class="val patina">--</div><div id="rpt-completed-sub" class="sub2">rate</div></div>
+            <div class="kpi"><div class="lbl">Preemptions</div><div id="rpt-preempt" class="val ochre">--</div><div id="rpt-preempt-sub" class="sub2">ridden</div></div>
+            <div class="kpi"><div class="lbl">Net Savings</div><div id="rpt-savings" class="val">--</div><div id="rpt-savings-sub" class="sub2">vs on-demand</div></div>
+          </div>
+
+          <div class="split-even">
+            <section class="panel" aria-labelledby="rpt-status-heading">
+              <div class="panel-header">
+                <h2 id="rpt-status-heading" class="panel-title">Jobs by status</h2>
+                <span class="panel-meta">/v1/analytics/summary</span>
+              </div>
+              <div class="table-wrap">
+                <table aria-label="Jobs by status">
+                  <thead><tr><th scope="col">Status</th><th scope="col">Jobs</th><th scope="col">Share</th></tr></thead>
+                  <tbody id="rpt-status-body"><tr><td colspan="3" class="empty">Loading...</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="rpt-gpu-heading">
+              <div class="panel-header">
+                <h2 id="rpt-gpu-heading" class="panel-title">Per-GPU outcomes</h2>
+                <span class="panel-meta">measured telemetry</span>
+              </div>
+              <div class="table-wrap">
+                <table aria-label="Per-GPU outcomes">
+                  <thead><tr>
+                    <th scope="col">GPU</th><th scope="col">Jobs</th><th scope="col">Done</th>
+                    <th scope="col">Preempt/h</th><th scope="col">Avg step</th><th scope="col">Recov ms</th>
+                  </tr></thead>
+                  <tbody id="rpt-gpu-body"><tr><td colspan="6" class="empty">Loading...</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <div class="split-even">
+            <section class="panel" aria-labelledby="rpt-pool-heading">
+              <div class="panel-header">
+                <h2 id="rpt-pool-heading" class="panel-title">Per-pool outcomes</h2>
+                <span class="panel-meta">gpu · provider · region</span>
+              </div>
+              <div class="table-wrap">
+                <table aria-label="Per-pool outcomes">
+                  <thead><tr>
+                    <th scope="col">Pool</th><th scope="col">Jobs</th><th scope="col">Done</th>
+                    <th scope="col">Preempt/h</th><th scope="col">Avg step</th>
+                  </tr></thead>
+                  <tbody id="rpt-pool-body"><tr><td colspan="5" class="empty">Loading...</td></tr></tbody>
+                </table>
+              </div>
+              <div class="panel-foot">Unlabeled workers bucket as <code>gpu||</code> — register nodes with provider/region labels for per-pool stats.</div>
+            </section>
+
+            <section class="panel" aria-labelledby="rpt-demand-heading">
+              <div class="panel-header">
+                <h2 id="rpt-demand-heading" class="panel-title">Demand &amp; billing</h2>
+                <span class="panel-meta">trailing windows</span>
+              </div>
+              <div id="rpt-demand-body" class="kv-rows" aria-live="polite"><div class="empty">Loading...</div></div>
+              <div id="rpt-billing-body" class="kv-rows" aria-live="polite"><div class="empty">Loading...</div></div>
+            </section>
+          </div>
+        </section>
+
         <!-- ============ JOB DETAIL ============ -->
         <section id="view-job" class="view" hidden aria-label="Job detail">
           <div class="detail-head">
@@ -726,6 +841,7 @@ const uiHTML = `<!DOCTYPE html>
     fleet: "Fleet & Placement",
     ops: "Observability & Ops",
     gov: "Governance & API Keys",
+    report: "Cost & Workload Report",
     job: "Job Detail"
   };
 
@@ -886,7 +1002,7 @@ const uiHTML = `<!DOCTYPE html>
   }
 
   /* ---------- View switching ---------- */
-  var views = ["workloads", "fleet", "ops", "gov", "job"];
+  var views = ["workloads", "fleet", "ops", "gov", "report", "job"];
   function showView(name) {
     currentView = name;
     viewTitle.textContent = name === "job" ? ("Job · " + (currentJobId || "")) : TITLES[name];
@@ -1170,7 +1286,7 @@ const uiHTML = `<!DOCTYPE html>
         kv(telEl, "eta_sec", "—", "dim");
       }
 
-      renderTimeline(job);
+      renderTimeline(jobId, job);
     } catch (err) {
       leaseEl.textContent = "";
       clearAndMsg(leaseEl, "Failed to load job: " + err.message, true);
@@ -1180,25 +1296,76 @@ const uiHTML = `<!DOCTYPE html>
     }
   }
 
-  function renderTimeline(job) {
+  var EVENT_LABELS = {
+    "job.submitted": "SUBMITTED",
+    "job.assigned": "ASSIGNED",
+    "job.checkpointed": "CHECKPOINT",
+    "job.preempted": "PREEMPTED",
+    "job.completed": "COMPLETED",
+    "job.failed": "FAILED",
+    "job.cancelled": "CANCELLED"
+  };
+
+  function timelineNode(label, detail, cls) {
+    var d = document.createElement("div");
+    d.className = "tl-node " + (cls || "");
+    var t = document.createElement("div"); t.className = "t"; t.textContent = label;
+    var dd = document.createElement("div"); dd.className = "d"; dd.textContent = detail;
+    d.appendChild(t); d.appendChild(dd);
+    return d;
+  }
+
+  function renderSynthesizedTimeline(el, job) {
+    var nodes = [
+      { label: "SUBMITTED", detail: job.updated_at ? new Date(job.updated_at).toLocaleTimeString() : "—", cls: "done" },
+      { label: "ASSIGNED", detail: job.worker_node_id || "—", cls: job.worker_node_id ? "done" : "" },
+      { label: "TRAINING", detail: (job.current_step || 0) + "/" + (job.target_steps || 0) + " steps", cls: job.status === "RUNNING" || job.status === "COMPLETED" ? "done" : "" },
+      { label: "PREEMPTED ×" + (job.preemption_count || 0), detail: job.last_recovery_dur_ms ? "recovered " + job.last_recovery_dur_ms + "ms" : "—", cls: (job.preemption_count || 0) > 0 && !!job.last_recovery_dur_ms ? "warn" : "" },
+      { label: "CHECKPOINT", detail: job.latest_checkpoint ? "step " + job.latest_checkpoint.step : "—", cls: job.latest_checkpoint ? "done" : "" },
+      { label: job.status, detail: job.status === "COMPLETED" ? "done" : "", cls: job.status === "COMPLETED" ? "done" : (["RUNNING", "QUEUED", "MIGRATING", "CHECKPOINTING"].indexOf(job.status) >= 0 ? "now" : "") }
+    ];
+    nodes.forEach(function (n) { el.appendChild(timelineNode(n.label, n.detail, n.cls)); });
+  }
+
+  async function renderTimeline(jobId, job) {
     var el = document.getElementById("job-timeline-body");
     el.textContent = "";
-    var nodes = [
-      { label: "SUBMITTED", detail: job.updated_at ? new Date(job.updated_at).toLocaleTimeString() : "—", done: true },
-      { label: "ASSIGNED", detail: job.worker_node_id || "—", done: !!job.worker_node_id },
-      { label: "TRAINING", detail: (job.current_step || 0) + "/" + (job.target_steps || 0) + " steps", done: job.status === "RUNNING" || job.status === "COMPLETED" },
-      { label: "PREEMPTED ×" + (job.preemption_count || 0), detail: job.last_recovery_dur_ms ? "recovered " + job.last_recovery_dur_ms + "ms" : "—", done: (job.preemption_count || 0) > 0 && !!job.last_recovery_dur_ms },
-      { label: "CHECKPOINT", detail: job.latest_checkpoint ? "step " + job.latest_checkpoint.step : "—", done: !!job.latest_checkpoint },
-      { label: job.status, detail: job.status === "COMPLETED" ? "done" : "", done: job.status === "COMPLETED", now: ["RUNNING", "QUEUED", "MIGRATING", "CHECKPOINTING"].indexOf(job.status) >= 0 }
-    ];
-    nodes.forEach(function (n) {
-      var d = document.createElement("div");
-      d.className = "tl-node" + (n.done ? " done" : "") + (n.now ? " now" : "");
-      var t = document.createElement("div"); t.className = "t"; t.textContent = n.label;
-      var dd = document.createElement("div"); dd.className = "d"; dd.textContent = n.detail;
-      d.appendChild(t); d.appendChild(dd);
-      el.appendChild(d);
+    var events = null;
+    try {
+      var data = await fetchJSON("/v1/jobs/" + encodeURIComponent(jobId) + "/events", { "X-Org-ID": orgId() });
+      if (data && Array.isArray(data.events)) events = data.events;
+    } catch (e) { /* history unavailable — fall back to lease-derived nodes */ }
+    var named = events ? events.filter(function (ev) { return ev.event; }) : [];
+    if (named.length === 0) {
+      renderSynthesizedTimeline(el, job);
+      return;
+    }
+    var terminal = ["COMPLETED", "FAILED", "CANCELLED"].indexOf(job.status) >= 0;
+    var lastTs = null;
+    named.forEach(function (ev, i) {
+      var isLast = i === named.length - 1;
+      var cls = "done";
+      if (ev.event === "job.preempted") cls = "warn";
+      if (ev.event === "job.failed" || ev.event === "job.cancelled") cls = "bad";
+      if (isLast && !terminal) cls = "now";
+      var parts = [];
+      if (ev.ts) {
+        var d = new Date(ev.ts);
+        parts.push(d.toLocaleTimeString());
+        if (lastTs) parts.push("+" + ((d - lastTs) / 1000).toFixed(0) + "s");
+        lastTs = d;
+      }
+      if (ev.current_step) parts.push("step " + ev.current_step);
+      if (ev.worker_node_id) parts.push(ev.worker_node_id);
+      if (ev.last_recovery_dur_ms) parts.push("recovered " + ev.last_recovery_dur_ms + "ms");
+      el.appendChild(timelineNode(EVENT_LABELS[ev.event] || ev.event, parts.join(" · ") || ev.status || "—", cls));
     });
+    if (!terminal && named.length > 0) {
+      var live = events.slice().reverse().find(function (ev) { return !ev.event && ev.status === "RUNNING"; });
+      if (live) {
+        el.appendChild(timelineNode("TRAINING", "step " + (live.current_step || 0) + "/" + (job.target_steps || 0), "now"));
+      }
+    }
   }
 
   (function () {
@@ -1598,6 +1765,128 @@ const uiHTML = `<!DOCTYPE html>
     } catch (e) {}
   }
 
+  /* ---------- Report ---------- */
+  async function fetchReport() {
+    var win = document.getElementById("report-window").value;
+    var q = win ? "?window=" + encodeURIComponent(win) : "";
+    var headers = { "X-Org-ID": orgId() };
+    document.getElementById("report-sub").textContent =
+      orgId() + " · generated " + new Date().toLocaleString() + (win ? " · window " + win : " · all recorded history");
+    var settle = function (p) { return p.catch(function () { return null; }); };
+    Promise.all([
+      settle(fetchJSON("/v1/analytics/summary" + q, headers)),
+      settle(fetchJSON("/v1/analytics/forecast" + q, headers)),
+      settle(fetchJSON("/v1/billing/summary", headers))
+    ]).then(function (results) {
+      var sum = results[0], fc = results[1], bill = results[2];
+      if (!sum && !bill) {
+        document.getElementById("report-sub").textContent =
+          orgId() + " · analytics and billing unavailable (history disabled?)";
+        return;
+      }
+
+      sum = sum || {};
+      var total = sum.total_jobs || 0;
+      var byStatus = sum.jobs_by_status || {};
+      var completed = byStatus.COMPLETED || 0;
+      document.getElementById("rpt-jobs").textContent = String(total);
+      document.getElementById("rpt-jobs-sub").textContent =
+        (sum.total_observed_active_sec ? (sum.total_observed_active_sec / 3600).toFixed(1) + " GPU-h observed" : "no telemetry yet");
+      document.getElementById("rpt-completed").textContent = total ? Math.round(completed / total * 100) + "%" : "—";
+      document.getElementById("rpt-completed-sub").textContent = completed + " of " + total;
+      document.getElementById("rpt-preempt").textContent = String(sum.total_preemptions || 0);
+      document.getElementById("rpt-preempt-sub").textContent =
+        sum.avg_recovery_dur_ms ? "avg recovery " + Math.round(sum.avg_recovery_dur_ms) + "ms" : "no preemptions";
+      document.getElementById("rpt-savings").textContent = bill ? usd(bill.net_savings_usd) : "—";
+      document.getElementById("rpt-savings-sub").textContent = bill
+        ? pct(bill.net_savings_fraction) + " net of fee"
+        : "billing unavailable";
+
+      var statusBody = document.getElementById("rpt-status-body");
+      statusBody.textContent = "";
+      var statusNames = Object.keys(byStatus).sort();
+      if (statusNames.length === 0) {
+        statusBody.innerHTML = '<tr><td colspan="3" class="empty">No jobs in window.</td></tr>';
+      }
+      statusNames.forEach(function (st) {
+        var tr = document.createElement("tr");
+        var td1 = document.createElement("td"); td1.appendChild(statusPill(st));
+        var td2 = document.createElement("td"); td2.textContent = String(byStatus[st]);
+        var td3 = document.createElement("td"); td3.textContent = total ? pct(byStatus[st] / total) : "—";
+        tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+        statusBody.appendChild(tr);
+      });
+
+      var gpuBody = document.getElementById("rpt-gpu-body");
+      gpuBody.textContent = "";
+      var gpus = sum.gpu_breakdown || {};
+      var gpuNames = Object.keys(gpus).sort();
+      if (gpuNames.length === 0) {
+        gpuBody.innerHTML = '<tr><td colspan="6" class="empty">No measured GPU data in window.</td></tr>';
+      }
+      gpuNames.forEach(function (g) {
+        var r = gpus[g];
+        var tr = document.createElement("tr");
+        [g, r.jobs, r.completed, r.preemption_rate_h ? r.preemption_rate_h.toFixed(2) : "0",
+         r.avg_step_time_ms ? r.avg_step_time_ms.toFixed(0) + "ms" : "—",
+         r.avg_recovery_dur_ms ? Math.round(r.avg_recovery_dur_ms) + "ms" : "—"
+        ].forEach(function (v, i) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        gpuBody.appendChild(tr);
+      });
+
+      var poolBody = document.getElementById("rpt-pool-body");
+      poolBody.textContent = "";
+      var pools = sum.pool_breakdown || {};
+      var poolNames = Object.keys(pools).sort();
+      if (poolNames.length === 0) {
+        poolBody.innerHTML = '<tr><td colspan="5" class="empty">No pool data — label nodes with provider/region.</td></tr>';
+      }
+      poolNames.forEach(function (p) {
+        var r = pools[p];
+        var label = p.indexOf("||") >= 0
+          ? p.replace(/\|\|$/, "· unlabeled")
+          : p.split("|").join(" · ");
+        var tr = document.createElement("tr");
+        [label, r.jobs, r.completed,
+         r.preemption_rate_h ? r.preemption_rate_h.toFixed(2) : "0",
+         r.avg_step_time_ms ? r.avg_step_time_ms.toFixed(0) + "ms" : "—"
+        ].forEach(function (v) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        poolBody.appendChild(tr);
+      });
+
+      var dEl = document.getElementById("rpt-demand-body");
+      dEl.textContent = "";
+      if (fc && fc.demand) {
+        kv(dEl, "submits_1h", String(fc.demand.submits_1h));
+        kv(dEl, "submits_24h", String(fc.demand.submits_24h));
+        kv(dEl, "completions_1h", String(fc.demand.completions_1h));
+        kv(dEl, "completions_24h", String(fc.demand.completions_24h));
+        kv(dEl, "preemptions_24h", String(fc.demand.preemptions_24h), "warn");
+      } else {
+        kv(dEl, "demand", "history disabled", "dim");
+      }
+
+      var bEl = document.getElementById("rpt-billing-body");
+      bEl.textContent = "";
+      if (bill) {
+        kv(bEl, "jobs", String(bill.total_jobs) + " (" + bill.completed_jobs + " done)", "info");
+        kv(bEl, "on_demand", usd(bill.estimated_on_demand_usd));
+        kv(bEl, "spot", usd(bill.estimated_spot_usd));
+        kv(bEl, "platform_fee", usd(bill.platform_fee_usd));
+        kv(bEl, "net_savings", usd(bill.net_savings_usd) + " (" + pct(bill.net_savings_fraction) + ")", "ok");
+        kv(bEl, "observed_active", bill.observed_active_sec ? Number(bill.observed_active_sec).toFixed(1) + "s" : "—");
+      } else {
+        kv(bEl, "billing", "unavailable", "dim");
+      }
+    }).catch(function (err) {
+      document.getElementById("report-sub").textContent = "Report failed: " + err.message;
+    });
+  }
+
   /* ---------- Refresh orchestration ---------- */
   function refreshCurrent() {
     fetchHealth();
@@ -1609,12 +1898,16 @@ const uiHTML = `<!DOCTYPE html>
       fetchMetrics(); fetchReadyz(); fetchAnalyticsSummary(); fetchJobs();
     } else if (currentView === "gov") {
       fetchMetrics();
+    } else if (currentView === "report") {
+      fetchReport();
     } else if (currentView === "job" && currentJobId) {
       loadJobDetail(currentJobId);
     }
   }
 
   orgInput.addEventListener("change", function () { orgLabel.textContent = orgId(); refreshCurrent(); });
+  document.getElementById("report-window").addEventListener("change", fetchReport);
+  document.getElementById("report-print").addEventListener("click", function () { window.print(); });
   apiKeyInput.addEventListener("change", persistApiKey);
   refreshBtn.addEventListener("click", refreshCurrent);
   document.addEventListener("keydown", function (e) {

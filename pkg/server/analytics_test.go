@@ -569,3 +569,74 @@ func TestAnalyticsForecastStepAutocorr(t *testing.T) {
 		t.Fatalf("expected tightened sqrt-scaled upper bound, got %v", *fj.EtaSecUpper)
 	}
 }
+
+func TestJobEventsEndpoint(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	srv := New(coord)
+
+	store, err := history.Open(filepath.Join(t.TempDir(), "history.jsonl"))
+	if err != nil {
+		t.Fatalf("open history: %v", err)
+	}
+	defer store.Close()
+	srv.WithHistory(store)
+
+	submit := httptest.NewRequest(http.MethodPost, "/v1/jobs", strings.NewReader(
+		`{"job_id":"job-ev","org_id":"org-a","gpu":"nvidia-h100-80gb","target_steps":10,"max_preemptions":2}`))
+	submit.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, submit)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("submit: %d %s", rec.Code, rec.Body.String())
+	}
+
+	assign := httptest.NewRequest(http.MethodPost, "/v1/jobs/job-ev/assign",
+		strings.NewReader(`{"worker_node_id":"node-1"}`))
+	assign.Header.Set("Content-Type", "application/json")
+	assign.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, assign)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("assign: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Wrong org -> 403.
+	req := httptest.NewRequest(http.MethodGet, "/v1/jobs/job-ev/events", nil)
+	req.Header.Set("X-Org-ID", "org-b")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for wrong org, got %d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/v1/jobs/job-ev/events", nil)
+	req.Header.Set("X-Org-ID", "org-a")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var resp jobEventsResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode events: %v", err)
+	}
+	if resp.JobID != "job-ev" {
+		t.Fatalf("expected job_id job-ev, got %q", resp.JobID)
+	}
+	if len(resp.Events) < 2 {
+		t.Fatalf("expected submit+assign events, got %+v", resp.Events)
+	}
+	if resp.Events[0].Event != "job.submitted" {
+		t.Fatalf("expected first event job.submitted, got %+v", resp.Events[0])
+	}
+	foundAssign := false
+	for _, ev := range resp.Events {
+		if ev.Event == "job.assigned" {
+			foundAssign = true
+		}
+	}
+	if !foundAssign {
+		t.Fatalf("expected job.assigned event, got %+v", resp.Events)
+	}
+}

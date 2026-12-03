@@ -12,12 +12,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/creova-gif/computeharbor/pkg/cost"
 	"github.com/creova-gif/computeharbor/pkg/events"
+	"github.com/creova-gif/computeharbor/pkg/history"
 	"github.com/creova-gif/computeharbor/pkg/orchestrator"
 	"github.com/creova-gif/computeharbor/pkg/server"
 )
@@ -113,6 +115,7 @@ type serveConfig struct {
 	reapInterval     time.Duration
 	leaseTTL         time.Duration
 	stateFile        string
+	historyFile      string
 	snapshotInterval time.Duration
 	rateLimitRPS     float64
 	rateLimitBurst   int
@@ -150,6 +153,7 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 	reapInterval := fs.Duration("reap-interval", 5*time.Second, "Background stale-lease reaper interval")
 	leaseTTL := fs.Duration("lease-ttl", 30*time.Second, "Worker heartbeat lease TTL before preemption")
 	stateFile := fs.String("state-file", "", "Optional path to persist coordinator JSON snapshot")
+	historyFile := fs.String("history-file", "", "Path to append-only JSONL job history (default: <state-file dir>/history.jsonl when -state-file is set; \"off\" disables)")
 	snapshotInterval := fs.Duration("snapshot-interval", 5*time.Second, "Background coordinator snapshot interval when -state-file is set")
 	rateLimitRPS := fs.Float64("rate-limit-rps", 0, "Per-org HTTP rate limit in requests per second (<= 0 disables)")
 	rateLimitBurst := fs.Int("rate-limit-burst", 20, "Per-org HTTP rate limit burst size")
@@ -174,6 +178,7 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 		reapInterval:     *reapInterval,
 		leaseTTL:         *leaseTTL,
 		stateFile:        *stateFile,
+		historyFile:      *historyFile,
 		snapshotInterval: *snapshotInterval,
 		rateLimitRPS:     *rateLimitRPS,
 		rateLimitBurst:   *rateLimitBurst,
@@ -211,6 +216,29 @@ func serveListenerWithConfig(ctx context.Context, ln net.Listener, out io.Writer
 	}
 
 	api := server.New(coord)
+
+	historyPath := cfg.historyFile
+	if historyPath == "" && cfg.stateFile != "" {
+		historyPath = filepath.Join(filepath.Dir(cfg.stateFile), "history.jsonl")
+	}
+	if strings.EqualFold(historyPath, "off") {
+		historyPath = ""
+	}
+	var historyStore *history.Store
+	if historyPath != "" {
+		var err error
+		historyStore, err = history.Open(historyPath)
+		if err != nil {
+			return fmt.Errorf("open history store: %w", err)
+		}
+		defer func() {
+			if err := historyStore.Close(); err != nil {
+				fmt.Fprintf(os.Stderr, "computeharbor: close history store: %v\n", err)
+			}
+		}()
+		api.WithHistory(historyStore)
+	}
+
 	if webhookStats != nil {
 		api.WithWebhookStats(webhookStats)
 	}

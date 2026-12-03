@@ -35,12 +35,17 @@ Worker heartbeats carry step/loss/step-time/elapsed/checkpoint-bytes plus
 opt-in GPU metrics; billing uses measured durations; `/metrics` exposes
 observed compute seconds.
 
-### Phase 2 — Durable state & history (next)
-- Job history store (SQLite via `modernc.org/sqlite`, pure Go) recording
-  lease transitions, heartbeats, checkpoint commits as append-only events —
-  the prerequisite for all analytics and the "accumulated compute
-  intelligence" claim.
-- Bounded retention + job archival; fixes unbounded in-memory growth.
+### Phase 2 — Durable state & history (shipped, ADR-010)
+- `pkg/history`: append-only JSONL job history recording every lease
+  mutation (throttled heartbeats), replayed on startup, compacted at 32 MiB.
+  Chose JSONL over SQLite — zero deps, portable dataset for the profiling
+  engine; reversible because the format is the asset.
+- `GET /v1/analytics/summary` (org-scoped): status counts, observed active
+  seconds, avg step time, avg recovery latency, per-GPU breakdown.
+- Enabled via `-history-file`, defaulting to `<state-file dir>/history.jsonl`;
+  pairs with the PVC-backed `-state-file` in `deploy/k8s`.
+- Remaining: bounded retention policy for old jobs (currently compaction
+  bounds disk, not job count).
 
 ### Phase 3 — Real scheduler
 - Fleet registry: workers self-register GPU SKU/VRAM/capacity via

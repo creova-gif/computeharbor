@@ -14,15 +14,15 @@ const uiHTML = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ComputeHarbor Status &amp; Ops Console</title>
-<meta name="description" content="ComputeHarbor control-plane console: worker fleet and placement, observability and ops health, governance and API keys.">
+<title>ComputeHarbor Console</title>
+<meta name="description" content="ComputeHarbor control-plane console: workloads, worker fleet, observability, and governance.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #131917;
-    --card: #1C2623;
+    --bg-2: #1C2623;
     --hairline: #2C3833;
     --hairline-soft: rgba(242, 238, 227, 0.07);
     --text-hi: #F2EEE3;
@@ -41,249 +41,202 @@ const uiHTML = `<!DOCTYPE html>
   }
   * { box-sizing: border-box; }
   .skip-link {
-    position: absolute;
-    left: -9999px;
-    top: 0;
-    background: var(--patina);
-    color: #0E1A16;
-    padding: 8px 14px;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-decoration: none;
-    z-index: 100;
+    position: absolute; left: -9999px; top: 0; z-index: 100;
+    background: var(--patina); color: #0E1A16; padding: 8px 14px;
+    border-radius: 6px; font-size: 0.875rem; font-weight: 600; text-decoration: none;
   }
-  .skip-link:focus {
-    position: fixed;
-    left: 16px;
-    top: 16px;
-  }
+  .skip-link:focus { position: fixed; left: 16px; top: 16px; }
   .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
   }
   body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text-hi);
-    font-family: var(--font-body);
-    font-size: 14px;
-    line-height: 1.55;
+    margin: 0; background: var(--bg); color: var(--text-hi);
+    font-family: var(--font-body); font-size: 14px; line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }
-  .container { max-width: 1280px; margin: 0 auto; padding: 0 32px 48px; }
+  a:focus-visible, button:focus-visible, input:focus-visible,
+  select:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--patina-bright); outline-offset: 2px;
+  }
 
-  /* Top bar */
+  /* ---------- App shell ---------- */
+  .shell { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 64px; flex-shrink: 0; background: var(--bg);
+    border-right: 1px solid var(--hairline);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 20px 0; gap: 24px; position: sticky; top: 0; height: 100vh;
+  }
+  .brand-mark { display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .brand-mark .hull {
+    width: 22px; height: 16px; box-sizing: border-box;
+    border: 4px solid var(--patina);
+    border-bottom-width: 4px;
+    display: flex; justify-content: flex-end; align-items: flex-start;
+  }
+  .brand-mark .hull i { width: 7px; height: 7px; background: var(--patina); display: block; margin: 1px 1px 0 0; }
+  .brand-mark .wake { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+  .brand-mark .wake b { display: block; height: 4px; background: var(--patina); }
+  .brand-mark .wake b:nth-child(1) { width: 9px; }
+  .brand-mark .wake b:nth-child(2) { width: 4px; background: var(--copper); }
+  .nav { display: flex; flex-direction: column; gap: 8px; }
+  .nav-btn {
+    width: 36px; height: 36px; border-radius: 6px; border: none;
+    background: transparent; color: var(--text-low); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .nav-btn:hover { color: var(--text-hi); background: rgba(242,238,227,0.05); }
+  .nav-btn.active { color: var(--patina-bright); background: var(--bg-2); }
+  .nav-btn.active::before {
+    content: ""; position: absolute; left: -14px; top: 8px; bottom: 8px;
+    width: 3px; background: var(--patina); border-radius: 0 2px 2px 0;
+  }
+  .nav-btn svg { width: 18px; height: 18px; }
+  .sidebar .spacer { flex: 1; }
+  .health-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--text-low); margin-bottom: 8px;
+  }
+  .health-dot.ok { background: var(--patina); }
+  .health-dot.err { background: var(--rust); }
+
+  .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
   .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    padding: 20px 32px;
-    border-bottom: 1px solid var(--hairline);
-    flex-wrap: wrap;
-    max-width: 1280px;
-    margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 20px; padding: 20px 32px;
+    border-bottom: 1px solid var(--hairline); flex-wrap: wrap;
   }
-  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-  .brand .mark { display: flex; align-items: center; }
-  .brand .mark .hull { width: 18px; height: 27px; border: 4px solid var(--patina); box-sizing: border-box; display: flex; justify-content: flex-end; align-items: flex-start; }
-  .brand .mark .hull i { width: 7px; height: 7px; background: var(--patina); display: block; margin: 1px 1px 0 0; }
-  .brand .mark .wake { display: flex; align-items: center; gap: 4px; }
-  .brand .mark .wake b { display: block; height: 4px; background: var(--patina); }
-  .brand .mark .wake b:nth-child(1) { width: 9px; }
-  .brand .mark .wake b:nth-child(2) { width: 4px; background: var(--copper); }
-  .brand .name { font-family: var(--font-display); font-size: 17px; font-weight: 700; color: var(--text-hi); }
-  .brand .tag { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.14em; color: var(--text-low); text-transform: uppercase; margin-left: 4px; }
-
-  /* View tabs */
-  .tabs { display: flex; gap: 4px; }
-  .tab {
-    background: none;
-    border: none;
-    border-bottom: 2px solid transparent;
-    color: var(--text-mid);
-    font-family: var(--font-body);
-    font-size: 13px;
-    font-weight: 500;
-    padding: 10px 14px;
-    cursor: pointer;
-    border-radius: 6px 6px 0 0;
+  .topbar h1 {
+    font-family: var(--font-display); font-size: 19px; font-weight: 600;
+    color: var(--text-hi); margin: 0; letter-spacing: -0.01em;
   }
-  .tab:hover { color: var(--text-hi); }
-  .tab[aria-selected="true"] { color: var(--text-hi); border-bottom-color: var(--patina); }
-  .tab:focus-visible { outline: 2px solid var(--patina-bright); outline-offset: 2px; }
-
-  /* Controls */
+  .topbar-right { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .org-label {
+    font-family: var(--font-mono); font-size: 12px; color: var(--text-low);
+    letter-spacing: 0.04em;
+  }
+  .org-label b { color: var(--text-mid); font-weight: 500; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .field { display: inline-flex; align-items: center; gap: 6px; }
-  label { font-size: 11px; color: var(--text-low); font-weight: 500; font-family: var(--font-mono); letter-spacing: 0.04em; }
-  input[type="text"], input[type="password"] {
-    background: var(--card);
-    color: var(--text-hi);
-    border: 1px solid var(--hairline);
-    border-radius: 6px;
-    padding: 7px 11px;
-    font-size: 0.82rem;
-    font-family: var(--font-mono);
-    min-width: 150px;
+  label.flabel {
+    font-size: 11px; color: var(--text-low); font-weight: 500;
+    font-family: var(--font-mono); letter-spacing: 0.04em;
+  }
+  input[type="text"], input[type="password"], input[type="number"], select {
+    background: var(--bg-2); color: var(--text-hi);
+    border: 1px solid var(--hairline); border-radius: 6px;
+    padding: 7px 11px; font-size: 0.82rem; font-family: var(--font-mono);
+    min-width: 130px;
   }
   input::placeholder { color: var(--text-low); }
-  a:focus-visible,
-  button:focus-visible,
-  input:focus-visible,
-  [tabindex]:focus-visible {
-    outline: 2px solid var(--patina-bright);
-    outline-offset: 2px;
-  }
   button.btn {
-    background: var(--patina);
-    color: #0E1A16;
-    border: none;
-    border-radius: 6px;
-    padding: 8px 16px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    font-family: var(--font-body);
-    cursor: pointer;
+    background: var(--patina); color: #0E1A16; border: none;
+    border-radius: 6px; padding: 8px 14px; font-size: 0.78rem;
+    font-weight: 600; font-family: var(--font-mono); letter-spacing: 0.04em;
+    cursor: pointer; text-transform: uppercase;
   }
   button.btn:hover { background: var(--patina-bright); }
+  button.btn.ghost {
+    background: transparent; color: var(--text-mid);
+    border: 1px solid var(--hairline);
+  }
+  button.btn.ghost:hover { color: var(--text-hi); border-color: var(--text-low); }
+  button.btn.danger { background: transparent; color: #E08A72; border: 1px solid rgba(176,73,47,0.55); }
   button.btn:disabled { opacity: 0.6; cursor: wait; }
+  button.btn-sm { padding: 5px 10px; font-size: 0.7rem; }
 
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 9999px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    font-family: var(--font-mono);
-    background: var(--card);
-    border: 1px solid var(--hairline);
-    color: var(--text-mid);
+  .content { padding: 24px 32px 48px; max-width: 1360px; width: 100%; }
+
+  .auth-banner {
+    display: none; background: rgba(176,73,47,0.14);
+    border: 1px solid rgba(176,73,47,0.55); color: #F0C4B4;
+    border-radius: 8px; padding: 10px 14px; margin-bottom: 18px;
+    font-size: 13px; font-weight: 500;
   }
-  .badge.ok { color: var(--patina-bright); border-color: rgba(46, 125, 107, 0.55); }
-  .badge.err { color: #E08A72; border-color: rgba(176, 73, 47, 0.6); }
+  .auth-banner.visible { display: block; }
+  .view[hidden] { display: none; }
 
-  /* View headers */
-  .view-head { padding: 28px 0 20px; border-bottom: 1px solid var(--hairline); margin-bottom: 20px; }
-  .kicker { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--text-low); text-transform: uppercase; }
-  .view-head h1 { font-family: var(--font-display); font-size: 26px; font-weight: 600; color: var(--text-hi); margin: 8px 0 6px; letter-spacing: -0.01em; }
-  .view-head .sub { font-size: 13px; color: var(--text-mid); max-width: 760px; }
-  .view-head .meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); margin-top: 8px; }
-
-  /* Stat strip */
-  .stat-strip {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 14px;
-    margin-bottom: 20px;
+  /* ---------- KPI stat cards (design: big display number + mono label) ---------- */
+  .kpi-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 20px; margin-bottom: 20px;
   }
-  .stat-card {
-    background: var(--card);
-    border: 1px solid var(--hairline);
-    border-radius: 8px;
-    padding: 14px 16px;
+  .kpi {
+    border-bottom: 1px solid var(--hairline); padding-bottom: 16px;
   }
-  .stat-card .lbl { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; color: var(--text-low); text-transform: uppercase; }
-  .stat-card .val { font-family: var(--font-display); font-size: 24px; font-weight: 600; color: var(--text-hi); margin-top: 6px; line-height: 1.2; }
-  .stat-card .val.patina { color: var(--patina-bright); }
-  .stat-card .val.copper { color: var(--copper); }
-  .stat-card .val.ochre { color: var(--ochre); }
-  .stat-card .val.rust { color: #E08A72; }
-  .stat-card .sub2 { font-family: var(--font-mono); font-size: 10px; color: var(--text-low); margin-top: 6px; }
+  .kpi .lbl {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px;
+    color: var(--text-low); text-transform: uppercase;
+  }
+  .kpi .val {
+    font-family: var(--font-display); font-size: 36px; font-weight: 700;
+    line-height: 44px; margin-top: 8px; color: var(--text-hi);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi .val.patina { color: var(--patina); }
+  .kpi .val.copper { color: var(--copper); }
+  .kpi .val.ochre { color: var(--ochre); }
+  .kpi .sub2 { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); margin-top: 4px; }
 
-  /* Panels */
+  .split { display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .split-even { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+
   .panel {
-    background: var(--card);
-    border: 1px solid var(--hairline);
-    border-radius: 8px;
-    margin-bottom: 20px;
-    overflow: hidden;
+    background: var(--bg-2); border: 1px solid var(--hairline);
+    border-radius: 8px; overflow: hidden; margin-bottom: 20px;
   }
   .panel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 13px 18px;
-    border-bottom: 1px solid var(--hairline);
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--hairline);
   }
-  .panel-title { font-size: 13px; font-weight: 600; margin: 0; color: var(--text-hi); font-family: var(--font-body); }
+  .panel-title { font-size: 13px; font-weight: 600; margin: 0; color: var(--text-hi); }
   .panel-meta { font-size: 10px; color: var(--text-low); font-family: var(--font-mono); }
   .panel-foot {
-    border-top: 1px solid var(--hairline);
-    padding: 10px 18px;
-    font-size: 11px;
-    color: var(--text-low);
+    border-top: 1px solid var(--hairline); padding: 10px 18px;
+    font-size: 11px; color: var(--text-low);
   }
-  .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; margin-bottom: 20px; }
-  .grid-2-even { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
-  .grid-ops { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 16px; }
 
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th, td { padding: 10px 18px; text-align: left; border-bottom: 1px solid var(--hairline-soft); white-space: nowrap; }
   th {
-    color: var(--text-low);
-    font-weight: 500;
-    font-size: 10px;
-    font-family: var(--font-mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    background: rgba(19, 25, 23, 0.5);
+    color: var(--text-low); font-weight: 500; font-size: 10px;
+    font-family: var(--font-mono); letter-spacing: 0.08em;
+    text-transform: uppercase; background: rgba(19,25,23,0.5);
   }
   tr:last-child td { border-bottom: none; }
   td { font-family: var(--font-mono); font-size: 12px; color: var(--text-mid); }
   td.hi { color: var(--text-hi); }
   td.dim { color: var(--text-low); }
+  td.body { font-family: var(--font-body); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .mono-body { font-family: var(--font-mono); }
-  .body-text { font-family: var(--font-body); }
+  tr.job-row { cursor: pointer; }
+  tr.job-row:hover td { background: rgba(242,238,227,0.04); }
 
   .status-pill {
-    display: inline-block;
-    padding: 3px 8px;
-    border-radius: 3px;
-    font-size: 10.5px;
-    font-weight: 600;
-    font-family: var(--font-body);
-    letter-spacing: 0.02em;
-    background: rgba(242, 238, 227, 0.06);
-    color: var(--text-mid);
+    display: inline-block; padding: 3px 8px; border-radius: 3px;
+    font-size: 10.5px; font-weight: 600; font-family: var(--font-mono);
+    letter-spacing: 0.02em; background: rgba(242,238,227,0.06); color: var(--text-mid);
   }
-  .status-running, .status-completed, .pill-ok { background: rgba(46, 125, 107, 0.22); color: var(--patina-bright); }
-  .status-migrating, .status-preempted, .status-pending, .pill-warn { background: rgba(192, 138, 40, 0.18); color: var(--ochre); }
-  .status-queued { background: rgba(78, 113, 131, 0.22); color: #9CC3D4; }
-  .status-failed, .status-cancelled, .pill-err { background: rgba(176, 73, 47, 0.22); color: #E08A72; }
+  .status-running, .status-completed, .pill-ok { background: rgba(46,125,107,0.22); color: var(--patina-bright); }
+  .status-migrating, .status-preempted, .status-pending, .status-checkpointing, .pill-warn { background: rgba(192,138,40,0.18); color: var(--ochre); }
+  .status-queued { background: rgba(78,113,131,0.22); color: #9CC3D4; }
+  .status-failed, .status-cancelled, .pill-err { background: rgba(176,73,47,0.22); color: #E08A72; }
 
-  /* Placement cards */
-  .place-list { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
-  .place-card {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    border: 1px solid var(--hairline);
-    border-radius: 6px;
-    padding: 12px 14px;
-  }
-  .place-card.top { border-color: var(--patina); background: rgba(46, 125, 107, 0.10); }
-  .place-card .p-name { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--text-hi); }
-  .place-card .p-sub { font-family: var(--font-body); font-size: 11px; color: var(--text-low); margin-top: 2px; }
-  .place-card .p-price { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--text-hi); white-space: nowrap; }
-  .place-card.top .p-price { color: var(--patina-bright); font-weight: 600; }
-  .place-card.dimmed .p-price { color: var(--text-low); }
+  .kv-rows { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; }
+  .kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .kv-row .k { font-family: var(--font-mono); font-size: 11px; color: var(--text-mid); }
+  .kv-row .v { font-family: var(--font-mono); font-size: 10px; }
+  .v.ok { color: var(--patina-bright); }
+  .v.warn { color: var(--ochre); }
+  .v.err { color: #E08A72; }
+  .v.info { color: #9CC3D4; }
+  .v.dim { color: var(--text-low); }
 
-  /* Latency bars */
   .bars { display: flex; align-items: flex-end; gap: 6px; padding: 18px; min-height: 120px; }
   .bar { flex: 1 1 0; border-radius: 2px; min-height: 4px; }
   .bar.b2xx { background: var(--patina); }
@@ -293,452 +246,509 @@ const uiHTML = `<!DOCTYPE html>
   .bar-legend { display: flex; gap: 14px; flex-wrap: wrap; padding: 0 18px 12px; font-family: var(--font-mono); font-size: 10px; color: var(--text-low); }
   .bar-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 
-  /* Checkpoint / webhook rows */
-  .kv-rows { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; }
-  .kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  .kv-row .k { font-family: var(--font-mono); font-size: 11px; color: var(--text-mid); }
-  .kv-row .v { font-family: var(--font-mono); font-size: 10px; }
-  .v.ok { color: var(--patina-bright); }
-  .v.warn { color: var(--ochre); }
-  .v.err { color: #E08A72; }
-  .v.info { color: #9CC3D4; }
-
-  /* Ledger */
-  .ledger { border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+  .ledger { border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; }
   .ledger-row { display: flex; padding: 14px 20px; }
   .ledger-row + .ledger-row { border-top: 1px solid var(--hairline-soft); }
   .ledger-row .k { flex: 1; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; color: var(--text-low); text-transform: uppercase; }
   .ledger-row .v { font-family: var(--font-mono); font-size: 13px; color: var(--text-mid); }
-  .ledger-row.total { background: rgba(46, 125, 107, 0.08); }
+  .ledger-row.total { background: rgba(46,125,107,0.08); }
   .ledger-row.total .k { color: var(--patina-bright); }
   .ledger-row.total .v { font-family: var(--font-display); font-size: 19px; font-weight: 600; color: var(--copper); }
 
-  /* Note cards */
+  .place-list { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
+  .place-card {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; border: 1px solid var(--hairline); border-radius: 6px;
+    padding: 12px 14px;
+  }
+  .place-card.top { border-color: var(--patina); background: rgba(46,125,107,0.10); }
+  .place-card .p-name { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--text-hi); }
+  .place-card .p-sub { font-family: var(--font-body); font-size: 11px; color: var(--text-low); margin-top: 2px; }
+  .place-card .p-price { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--text-hi); white-space: nowrap; }
+  .place-card.top .p-price { color: var(--patina-bright); font-weight: 600; }
+
   .note-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-  .note-card { background: var(--card); border: 1px solid var(--hairline); border-radius: 8px; padding: 14px 16px; }
-  .note-card h3 { font-size: 12px; font-weight: 600; color: var(--text-hi); margin: 0 0 6px; font-family: var(--font-body); }
+  .note-card { background: var(--bg-2); border: 1px solid var(--hairline); border-radius: 8px; padding: 14px 16px; }
+  .note-card h3 { font-size: 12px; font-weight: 600; color: var(--text-hi); margin: 0 0 6px; }
   .note-card p { font-size: 11.5px; color: var(--text-mid); margin: 0; line-height: 1.5; }
 
   pre.metrics {
-    margin: 0;
-    padding: 16px 18px;
-    background: rgba(19, 25, 23, 0.6);
-    color: var(--text-mid);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 1.5;
-    overflow-x: auto;
-    max-height: 340px;
+    margin: 0; padding: 16px 18px; background: rgba(19,25,23,0.6);
+    color: var(--text-mid); font-family: var(--font-mono); font-size: 11px;
+    line-height: 1.5; overflow-x: auto; max-height: 340px;
   }
-  .empty { padding: 18px; color: var(--text-low); font-size: 12px; font-family: var(--font-body); }
+  .empty { padding: 18px; color: var(--text-low); font-size: 12px; }
   .empty.error-text { color: #E08A72; }
-  .auth-banner {
-    display: none;
-    background: rgba(176, 73, 47, 0.14);
-    border: 1px solid rgba(176, 73, 47, 0.55);
-    color: #F0C4B4;
-    border-radius: 8px;
-    padding: 10px 14px;
-    margin-bottom: 18px;
-    font-size: 13px;
-    font-weight: 500;
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+    border-radius: 9999px; font-size: 0.72rem; font-weight: 600;
+    font-family: var(--font-mono); background: var(--bg-2);
+    border: 1px solid var(--hairline); color: var(--text-mid);
   }
-  .auth-banner.visible { display: block; }
-  .view[hidden] { display: none; }
+  .badge.ok { color: var(--patina-bright); border-color: rgba(46,125,107,0.55); }
+  .badge.err { color: #E08A72; border-color: rgba(176,73,47,0.6); }
+
+  /* Job detail */
+  .detail-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
+  .detail-head h2 { font-family: var(--font-display); font-size: 22px; font-weight: 600; margin: 0; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .timeline { display: flex; align-items: stretch; gap: 0; padding: 18px; overflow-x: auto; }
+  .tl-node { flex: 1; min-width: 120px; position: relative; padding-top: 18px; }
+  .tl-node::before {
+    content: ""; position: absolute; top: 4px; left: 0; right: 0; height: 2px;
+    background: var(--hairline);
+  }
+  .tl-node::after {
+    content: ""; position: absolute; top: 0; left: 0; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--hairline); border: 2px solid var(--bg);
+  }
+  .tl-node.done::before { background: var(--patina); }
+  .tl-node.done::after { background: var(--patina); }
+  .tl-node.now::after { background: var(--ochre); }
+  .tl-node .t { font-family: var(--font-mono); font-size: 10px; color: var(--text-low); margin-top: 8px; }
+  .tl-node .d { font-family: var(--font-mono); font-size: 11px; color: var(--text-mid); margin-top: 2px; }
+
+  /* Submit modal */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(10,14,13,0.7);
+    z-index: 50; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--bg-2); border: 1px solid var(--hairline);
+    border-radius: 10px; width: 560px; max-width: 100%; max-height: 90vh;
+    overflow-y: auto; padding: 24px;
+  }
+  .modal h2 { font-family: var(--font-display); font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .modal .sub { font-size: 12px; color: var(--text-low); margin-bottom: 18px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  .form-grid label { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; color: var(--text-low); text-transform: uppercase; margin-bottom: 5px; }
+  .form-grid input, .form-grid select { width: 100%; min-width: 0; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .form-msg { font-size: 12px; font-family: var(--font-mono); margin-top: 10px; min-height: 16px; }
+  .form-msg.err { color: #E08A72; }
+  .form-msg.ok { color: var(--patina-bright); }
 
   .footer {
-    margin-top: 28px;
-    padding-top: 16px;
-    border-top: 1px solid var(--hairline);
-    color: var(--text-low);
-    font-size: 11px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
-    font-family: var(--font-mono);
+    margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--hairline);
+    color: var(--text-low); font-size: 11px; display: flex; flex-wrap: wrap;
+    justify-content: space-between; gap: 8px; font-family: var(--font-mono);
   }
 
-  @media (max-width: 960px) {
-    .grid-2, .grid-2-even, .grid-ops, .note-grid { grid-template-columns: 1fr; }
+  @media (max-width: 1100px) {
+    .split, .split-even, .detail-grid { grid-template-columns: 1fr; }
+    .sidebar { width: 56px; }
+    .content, .topbar { padding-left: 18px; padding-right: 18px; }
+  }
+  @media (max-width: 720px) {
+    .shell { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; flex-direction: row; padding: 10px 14px; gap: 12px; position: static; border-right: none; border-bottom: 1px solid var(--hairline); }
+    .nav { flex-direction: row; }
+    .sidebar .spacer { display: none; }
+    .health-dot { display: none; }
     .topbar { flex-direction: column; align-items: stretch; }
-    .tabs { overflow-x: auto; }
     .controls { flex-direction: column; align-items: stretch; }
     .field { flex-direction: column; align-items: stretch; }
-    input[type="text"], input[type="password"], button.btn { width: 100%; min-width: 0; }
-    .container, .topbar { padding-left: 18px; padding-right: 18px; }
+    input, select, button.btn { width: 100%; }
+    .kpi .val { font-size: 28px; line-height: 34px; }
   }
 </style>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<header class="topbar">
-  <a class="brand" href="/ui" aria-label="ComputeHarbor console home">
-    <span class="mark">
+<div class="shell">
+  <aside class="sidebar" aria-label="Console navigation">
+    <a class="brand-mark" href="/ui" aria-label="ComputeHarbor console home">
       <span class="hull"><i></i></span>
       <span class="wake"><b></b><b></b></span>
-    </span>
-    <span class="name">ComputeHarbor</span>
-    <span class="tag">Control Plane Console</span>
-  </a>
-  <nav class="tabs" role="tablist" aria-label="Console views">
-    <button class="tab" id="tab-fleet" type="button" role="tab" aria-selected="true" aria-controls="view-fleet">Fleet &amp; Placement</button>
-    <button class="tab" id="tab-ops" type="button" role="tab" aria-selected="false" aria-controls="view-ops">Observability &amp; Ops</button>
-    <button class="tab" id="tab-gov" type="button" role="tab" aria-selected="false" aria-controls="view-gov">Governance &amp; Keys</button>
-  </nav>
-  <div class="controls" role="search" aria-label="Console filters and authentication">
-    <span id="health-badge" class="badge" role="status" aria-live="polite">Checking...</span>
-    <div class="field">
-      <label for="orgInput">X-Org-ID</label>
-      <input id="orgInput" type="text" value="org-demo" autocomplete="off">
-    </div>
-    <div class="field">
-      <label for="apiKeyInput">API Key</label>
-      <input id="apiKeyInput" type="password" placeholder="Optional Bearer API key" autocomplete="off">
-    </div>
-    <button id="refresh-btn" class="btn" type="button">Refresh</button>
-  </div>
-</header>
+    </a>
+    <nav class="nav" role="navigation" aria-label="Views">
+      <button class="nav-btn active" id="nav-workloads" type="button" data-view="workloads" title="Workloads" aria-label="Workloads">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+      </button>
+      <button class="nav-btn" id="nav-fleet" type="button" data-view="fleet" title="Fleet" aria-label="Fleet">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><circle cx="7" cy="7.5" r="0.8" fill="currentColor"/><circle cx="7" cy="16.5" r="0.8" fill="currentColor"/></svg>
+      </button>
+      <button class="nav-btn" id="nav-ops" type="button" data-view="ops" title="Observability" aria-label="Observability">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg>
+      </button>
+      <button class="nav-btn" id="nav-gov" type="button" data-view="gov" title="Governance" aria-label="Governance">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.9 12.1L21 2m-4 2l3 3"/></svg>
+      </button>
+    </nav>
+    <div class="spacer"></div>
+    <span id="health-dot" class="health-dot" title="Control plane health"></span>
+  </aside>
 
-<div class="container">
-  <main id="main-content" tabindex="-1">
-    <div id="auth-error-banner" class="auth-banner" role="alert" aria-live="polite">API key required or invalid</div>
-
-    <!-- ============ VIEW 1 · FLEET & PLACEMENT ============ -->
-    <section id="view-fleet" class="view" role="tabpanel" aria-labelledby="tab-fleet">
-      <div class="view-head">
-        <div class="kicker">Section 10 · Console — Workers &amp; Scheduling</div>
-        <h1>Worker Fleet &amp; Placement</h1>
-        <div class="sub">Worker inventory, lease &amp; heartbeat state, spot-fleet rankings, and placement estimates from the cost model.</div>
-        <div class="meta">/v1/jobs · /v1/fleet/rank · /v1/cost/rank · /v1/billing/summary</div>
+  <div class="main-col">
+    <header class="topbar">
+      <h1 id="view-title">Workloads</h1>
+      <div class="topbar-right">
+        <span class="org-label">ORG: <b id="org-label">org-demo</b></span>
+        <button id="submit-job-btn" class="btn" type="button">+ Submit Job</button>
       </div>
+    </header>
 
-      <section class="stat-strip" aria-label="Fleet and savings indicators" aria-live="polite">
-        <div class="stat-card">
-          <div class="lbl">Net Spot Savings</div>
-          <div id="kpi-savings" class="val patina">--</div>
-          <div id="kpi-savings-sub" class="sub2">Waiting for billing summary</div>
+    <div class="content">
+      <main id="main-content" tabindex="-1">
+        <div class="controls" role="search" aria-label="Console filters and authentication" style="margin-bottom:16px;">
+          <span id="health-badge" class="badge" role="status" aria-live="polite">Checking...</span>
+          <div class="field">
+            <label class="flabel" for="orgInput">X-Org-ID</label>
+            <input id="orgInput" type="text" value="org-demo" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="flabel" for="apiKeyInput">API Key</label>
+            <input id="apiKeyInput" type="password" placeholder="Optional Bearer API key" autocomplete="off">
+          </div>
+          <button id="refresh-btn" class="btn ghost" type="button">Refresh</button>
         </div>
-        <div class="stat-card">
-          <div class="lbl">Est. Spot vs On-Demand</div>
-          <div id="kpi-spend" class="val">--</div>
-          <div id="kpi-spend-sub" class="sub2">--</div>
-        </div>
-        <div class="stat-card">
-          <div class="lbl">Organization Jobs</div>
-          <div id="kpi-jobs" class="val">--</div>
-          <div id="kpi-jobs-sub" class="sub2">--</div>
-        </div>
-        <div class="stat-card">
-          <div class="lbl">Top Spot Pool (24GB+ VRAM)</div>
-          <div id="kpi-top-pool" class="val">--</div>
-          <div id="kpi-top-pool-sub" class="sub2">--</div>
-        </div>
-      </section>
+        <div id="auth-error-banner" class="auth-banner" role="alert" aria-live="polite">API key required or invalid</div>
 
-      <div class="grid-2">
-        <section class="panel" aria-labelledby="workers-heading">
-          <div class="panel-header">
-            <h2 id="workers-heading" class="panel-title">Workers</h2>
-            <span class="panel-meta">lease · heartbeat · job</span>
+        <!-- ============ WORKLOADS ============ -->
+        <section id="view-workloads" class="view" aria-label="Workloads">
+          <div class="kpi-row" aria-live="polite">
+            <div class="kpi"><div class="lbl">Active Jobs</div><div id="kpi-active" class="val">--</div><div id="kpi-active-sub" class="sub2">queued + running</div></div>
+            <div class="kpi"><div class="lbl">GPUs Leased</div><div id="kpi-gpus" class="val">--</div><div id="kpi-gpus-sub" class="sub2">assigned units</div></div>
+            <div class="kpi"><div class="lbl">Preemptions Ridden</div><div id="kpi-preempt" class="val patina">--</div><div id="kpi-preempt-sub" class="sub2">recovered</div></div>
+            <div class="kpi"><div class="lbl">Est. Savings 30d</div><div id="kpi-savings" class="val copper">--</div><div id="kpi-savings-sub" class="sub2">net of fee</div></div>
           </div>
-          <div id="workers-body" class="table-wrap" aria-live="polite">
-            <table aria-label="Worker assignments">
-              <thead>
-                <tr>
-                  <th scope="col">Node</th>
-                  <th scope="col">Job</th>
-                  <th scope="col">Lease</th>
-                  <th scope="col">Heartbeat</th>
-                  <th scope="col" class="num">Progress</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr><td colspan="5" class="empty">Loading workers...</td></tr>
-              </tbody>
-            </table>
+
+          <div class="split">
+            <section class="panel" aria-labelledby="leases-heading">
+              <div class="panel-header">
+                <h2 id="leases-heading" class="panel-title">Job Leases</h2>
+                <span class="panel-meta">/v1/jobs · click a row for detail</span>
+              </div>
+              <div id="jobs-body" class="table-wrap" aria-live="polite">
+                <table aria-label="Job leases">
+                  <thead><tr>
+                    <th scope="col">Job</th><th scope="col">Status</th>
+                    <th scope="col">GPU</th><th scope="col">Worker</th>
+                    <th scope="col" class="num">Progress</th>
+                    <th scope="col" class="num">ETA</th>
+                    <th scope="col">Updated</th>
+                  </tr></thead>
+                  <tbody><tr><td colspan="7" class="empty">Loading jobs...</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="forecast-heading">
+              <div class="panel-header">
+                <h2 id="forecast-heading" class="panel-title">Queue &amp; Forecast</h2>
+                <span class="panel-meta">/v1/analytics/forecast</span>
+              </div>
+              <div id="forecast-body" class="kv-rows" aria-live="polite">
+                <div class="empty">Loading forecast...</div>
+              </div>
+              <div class="panel-foot">ETA from measured step times where available; capacity = free GPU units on live nodes.</div>
+            </section>
           </div>
-          <div class="panel-foot">Derived from org job leases — no dedicated worker-inventory endpoint exists yet. Stale leases are reclaimed by the coordinator; the job requeues rather than fails.</div>
         </section>
 
-        <section class="panel" aria-labelledby="placement-heading">
-          <div class="panel-header">
-            <h2 id="placement-heading" class="panel-title">Placement ranking</h2>
-            <span class="panel-meta">/v1/cost/rank?min_vram=24&amp;hours=6</span>
+        <!-- ============ FLEET ============ -->
+        <section id="view-fleet" class="view" hidden aria-label="Fleet">
+          <div class="kpi-row" aria-live="polite">
+            <div class="kpi"><div class="lbl">Fleet Nodes</div><div id="fleet-kpi-nodes" class="val">--</div><div id="fleet-kpi-nodes-sub" class="sub2">registered</div></div>
+            <div class="kpi"><div class="lbl">Free GPU Units</div><div id="fleet-kpi-free" class="val">--</div><div id="fleet-kpi-free-sub" class="sub2">across SKUs</div></div>
+            <div class="kpi"><div class="lbl">Top Spot Pool</div><div id="fleet-kpi-top" class="val" style="font-size:22px;line-height:28px;">--</div><div id="fleet-kpi-top-sub" class="sub2">min_vram 24</div></div>
           </div>
-          <div id="placement-body" aria-live="polite">
-            <div class="place-list"><div class="empty">Loading placement estimates...</div></div>
-          </div>
-          <div class="panel-foot">Estimates from the cost model — catalog pricing + preemption overhead. Not a live quote.</div>
-        </section>
-      </div>
 
-      <section class="panel" aria-labelledby="fleet-heading">
-        <div class="panel-header">
-          <h2 id="fleet-heading" class="panel-title">Spot Fleet Rankings (min_vram=24)</h2>
-          <span id="fleet-meta" class="panel-meta">/v1/fleet/rank?min_vram=24</span>
-        </div>
-        <div id="fleet-body" class="table-wrap" aria-live="polite">
-          <table aria-label="Spot Fleet Rankings">
-            <thead>
-              <tr>
-                <th scope="col">GPU</th>
-                <th scope="col">Provider</th>
-                <th scope="col">Region</th>
-                <th scope="col" class="num">VRAM</th>
-                <th scope="col" class="num">Spot/hr</th>
-                <th scope="col" class="num">On-Demand/hr</th>
-                <th scope="col" class="num">Effective/hr</th>
-                <th scope="col" class="num">Net Savings</th>
-                <th scope="col" class="num">Availability</th>
-                <th scope="col" class="num">Score</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td colspan="10" class="empty">Loading fleet rankings...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="jobs-heading">
-        <div class="panel-header">
-          <h2 id="jobs-heading" class="panel-title">Organization Jobs</h2>
-          <span id="jobs-meta" class="panel-meta">/v1/jobs</span>
-        </div>
-        <div id="jobs-body" class="table-wrap" aria-live="polite">
-          <table aria-label="Organization Jobs">
-            <thead>
-              <tr>
-                <th scope="col">Job ID</th>
-                <th scope="col">GPU</th>
-                <th scope="col">Status</th>
-                <th scope="col">Worker</th>
-                <th scope="col" class="num">Progress</th>
-                <th scope="col" class="num">Preemptions</th>
-                <th scope="col" class="num">Last Recovery</th>
-                <th scope="col">Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td colspan="8" class="empty">Loading jobs...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="ledger-heading">
-        <div class="panel-header">
-          <h2 id="ledger-heading" class="panel-title">Cost ledger — org spend estimate</h2>
-          <span class="panel-meta">/v1/billing/summary</span>
-        </div>
-        <div class="ledger" id="billing-ledger" aria-live="polite">
-          <div class="ledger-row"><span class="k">On-demand estimate</span><span class="v" id="ledger-ondemand">--</span></div>
-          <div class="ledger-row"><span class="k">Raw spot estimate</span><span class="v" id="ledger-spot">--</span></div>
-          <div class="ledger-row"><span class="k">Platform fee (12% of savings)</span><span class="v" id="ledger-fee">--</span></div>
-          <div class="ledger-row total"><span class="k">Net spot savings</span><span class="v" id="ledger-net">--</span></div>
-        </div>
-        <div class="note-grid">
-          <div class="note-card">
-            <h3>Lease model</h3>
-            <p>Assignment, heartbeat, stale-lease reclaim and graceful drain map 1:1 to <code>pkg/orchestrator</code>. SIGTERM → checkpoint → re-berth is the core loop.</p>
-          </div>
-          <div class="note-card">
-            <h3>Scope</h3>
-            <p>Fleet rankings and placement estimates come from the static cost catalog — catalog pricing, not live provider inventory. Your bill may differ.</p>
-          </div>
-        </div>
-      </section>
-    </section>
-
-    <!-- ============ VIEW 2 · OBSERVABILITY & OPS ============ -->
-    <section id="view-ops" class="view" role="tabpanel" aria-labelledby="tab-ops" hidden>
-      <div class="view-head">
-        <div class="kicker">Section 11 · Console — Telemetry</div>
-        <h1>Observability &amp; Ops Health</h1>
-        <div class="sub">Extends the documented /healthz, /readyz and /metrics endpoints. Live counters below — no fabricated telemetry.</div>
-        <div class="meta">/healthz · /readyz · /metrics · /v1/jobs</div>
-      </div>
-
-      <section class="stat-strip" aria-label="Operations health indicators" aria-live="polite">
-        <div class="stat-card">
-          <div class="lbl">Control Plane</div>
-          <div id="ops-ready" class="val patina">--</div>
-          <div id="ops-ready-sub" class="sub2">/readyz</div>
-        </div>
-        <div class="stat-card">
-          <div class="lbl">Jobs by State</div>
-          <div id="ops-jobs" class="val">--</div>
-          <div id="ops-jobs-sub" class="sub2">from /metrics</div>
-        </div>
-        <div class="stat-card">
-          <div class="lbl">Worker Heartbeats</div>
-          <div id="ops-hb" class="val">--</div>
-          <div id="ops-hb-sub" class="sub2">fresh / assigned (org jobs)</div>
-        </div>
-        <div class="stat-card">
-          <div class="lbl">Webhooks</div>
-          <div id="ops-wh" class="val">--</div>
-          <div id="ops-wh-sub" class="sub2">delivery counters</div>
-        </div>
-      </section>
-
-      <div class="grid-ops">
-        <section class="panel" aria-labelledby="latency-heading">
-          <div class="panel-header">
-            <h2 id="latency-heading" class="panel-title">HTTP requests by status class</h2>
-            <span class="panel-meta">request_id correlated · /metrics</span>
-          </div>
-          <div id="latency-body" class="bars" aria-live="polite">
-            <div class="empty">Loading metrics...</div>
-          </div>
-          <div class="bar-legend" id="latency-legend">
-            <span><i style="background:var(--patina)"></i>2xx</span>
-            <span><i style="background:var(--slate)"></i>3xx</span>
-            <span><i style="background:var(--ochre)"></i>4xx</span>
-            <span><i style="background:var(--rust)"></i>5xx</span>
-          </div>
-          <div class="panel-foot" id="latency-foot">Bar height = share of requests by status class. Avg latency: --</div>
-        </section>
-
-        <section class="panel" aria-labelledby="ckpt-heading">
-          <div class="panel-header">
-            <h2 id="ckpt-heading" class="panel-title">Checkpoint activity</h2>
-            <span class="panel-meta">commit + verify · org jobs</span>
-          </div>
-          <div id="ckpt-body" class="kv-rows" aria-live="polite">
-            <div class="empty">Loading checkpoints...</div>
-          </div>
-          <div class="panel-foot">Latest committed checkpoint per job. Failed integrity → job re-queues; never silently marked recovered.</div>
-        </section>
-      </div>
-
-      <section class="panel" aria-labelledby="fail-heading">
-        <div class="panel-header">
-          <h2 id="fail-heading" class="panel-title">Recovery &amp; failures</h2>
-          <span class="panel-meta">org jobs · preemptions + terminal states</span>
-        </div>
-        <div id="fail-body" class="kv-rows" aria-live="polite">
-          <div class="empty">Loading job events...</div>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="metrics-heading">
-        <div class="panel-header">
-          <h2 id="metrics-heading" class="panel-title">Raw control-plane metrics</h2>
-          <span id="metrics-meta" class="panel-meta">/metrics · Prometheus text format</span>
-        </div>
-        <pre id="metrics-body" class="metrics" aria-live="polite">Loading metrics...</pre>
-      </section>
-    </section>
-
-    <!-- ============ VIEW 3 · GOVERNANCE & API KEYS ============ -->
-    <section id="view-gov" class="view" role="tabpanel" aria-labelledby="tab-gov" hidden>
-      <div class="view-head">
-        <div class="kicker">Section 12 · Console — Governance</div>
-        <h1>Governance &amp; API Keys</h1>
-        <div class="sub">Org-scoped Bearer auth, per-org rate limits, and webhook delivery counters — matching documented controls. Key material is masked only; there is no key-management API endpoint, so this view shows the session credential state.</div>
-        <div class="meta">ScopedBearerAuthMiddleware · OrgRateLimiter · X-Org-ID</div>
-      </div>
-
-      <div class="grid-2">
-        <section class="panel" aria-labelledby="keys-heading">
-          <div class="panel-header">
-            <h2 id="keys-heading" class="panel-title">API keys — session credential</h2>
-            <span class="panel-meta">masked · never rendered in full</span>
-          </div>
-          <div class="table-wrap">
-            <table aria-label="API keys">
-              <thead>
-                <tr>
-                  <th scope="col">Key</th>
-                  <th scope="col">Scope</th>
-                  <th scope="col">Rate Limit</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody id="keys-body">
-                <tr><td colspan="4" class="empty">No credential entered — paste a Bearer API key above.</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="panel-foot">Key provisioning is server-side (<code>WithOrgAPIKeys</code> / <code>COMPUTEHARBOR_ORG_API_KEYS</code>). There is no <code>/v1/keys</code> endpoint — no create/revoke/rotate UI is shown rather than simulating one.</div>
-        </section>
-
-        <div style="display:flex;flex-direction:column;gap:20px;">
-          <section class="panel" aria-labelledby="wh-heading">
+          <section class="panel" aria-labelledby="nodes-heading">
             <div class="panel-header">
-              <h2 id="wh-heading" class="panel-title">Webhook delivery counters</h2>
-              <span class="panel-meta">/metrics · HMAC-signed</span>
+              <h2 id="nodes-heading" class="panel-title">Worker Nodes</h2>
+              <span class="panel-meta">/v1/nodes · 90s heartbeat TTL</span>
             </div>
-            <div id="gov-wh-body" class="kv-rows" aria-live="polite">
-              <div class="empty">Loading webhook stats...</div>
+            <div id="nodes-body" class="table-wrap" aria-live="polite">
+              <table aria-label="Worker nodes">
+                <thead><tr>
+                  <th scope="col">Node</th><th scope="col">Org</th><th scope="col">Pool</th>
+                  <th scope="col">GPUs</th><th scope="col" class="num">Free</th>
+                  <th scope="col" class="num">Active Jobs</th><th scope="col">Last Seen</th><th scope="col">State</th>
+                </tr></thead>
+                <tbody><tr><td colspan="8" class="empty">Loading nodes...</td></tr></tbody>
+              </table>
             </div>
-            <div class="panel-foot">Counters from the webhook dispatcher. Failed deliveries dead-letter; dropped events are counted, never silently lost.</div>
           </section>
+
+          <div class="split-even">
+            <section class="panel" aria-labelledby="fleetrank-heading">
+              <div class="panel-header">
+                <h2 id="fleetrank-heading" class="panel-title">Spot Fleet Rankings</h2>
+                <span class="panel-meta">/v1/fleet/rank?min_vram=24</span>
+              </div>
+              <div id="fleet-body" class="table-wrap" aria-live="polite">
+                <table aria-label="Spot fleet rankings">
+                  <thead><tr>
+                    <th scope="col">GPU</th><th scope="col">Provider</th><th scope="col">Region</th>
+                    <th scope="col" class="num">Spot/hr</th><th scope="col" class="num">Effective/hr</th>
+                    <th scope="col" class="num">Net Savings</th><th scope="col" class="num">Score</th>
+                  </tr></thead>
+                  <tbody><tr><td colspan="7" class="empty">Loading fleet rankings...</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="placement-heading">
+              <div class="panel-header">
+                <h2 id="placement-heading" class="panel-title">Placement ranking</h2>
+                <span class="panel-meta">/v1/cost/rank</span>
+              </div>
+              <div id="placement-body" aria-live="polite">
+                <div class="place-list"><div class="empty">Loading placement estimates...</div></div>
+              </div>
+              <div class="panel-foot">Catalog pricing + preemption overhead — measured profiles blended where available.</div>
+            </section>
+          </div>
+
+          <section class="panel" aria-labelledby="ledger-heading">
+            <div class="panel-header">
+              <h2 id="ledger-heading" class="panel-title">Cost ledger — org spend estimate</h2>
+              <span class="panel-meta">/v1/billing/summary</span>
+            </div>
+            <div class="ledger" id="billing-ledger" style="margin:14px 18px 18px;" aria-live="polite">
+              <div class="ledger-row"><span class="k">On-demand estimate</span><span class="v" id="ledger-ondemand">--</span></div>
+              <div class="ledger-row"><span class="k">Raw spot estimate</span><span class="v" id="ledger-spot">--</span></div>
+              <div class="ledger-row"><span class="k">Platform fee (12% of savings)</span><span class="v" id="ledger-fee">--</span></div>
+              <div class="ledger-row total"><span class="k">Net spot savings</span><span class="v" id="ledger-net">--</span></div>
+            </div>
+          </section>
+        </section>
+
+        <!-- ============ OBSERVABILITY ============ -->
+        <section id="view-ops" class="view" hidden aria-label="Observability">
+          <div class="kpi-row" aria-live="polite">
+            <div class="kpi"><div class="lbl">Control Plane</div><div id="ops-ready" class="val" style="font-size:26px;line-height:32px;">--</div><div id="ops-ready-sub" class="sub2">/readyz</div></div>
+            <div class="kpi"><div class="lbl">Jobs by State</div><div id="ops-jobs" class="val">--</div><div id="ops-jobs-sub" class="sub2">from /metrics</div></div>
+            <div class="kpi"><div class="lbl">Worker Heartbeats</div><div id="ops-hb" class="val">--</div><div id="ops-hb-sub" class="sub2">fresh / assigned</div></div>
+            <div class="kpi"><div class="lbl">Webhooks</div><div id="ops-wh" class="val">--</div><div id="ops-wh-sub" class="sub2">delivery counters</div></div>
+          </div>
+
+          <div class="split-even">
+            <section class="panel" aria-labelledby="latency-heading">
+              <div class="panel-header">
+                <h2 id="latency-heading" class="panel-title">HTTP requests by status class</h2>
+                <span class="panel-meta">/metrics</span>
+              </div>
+              <div id="latency-body" class="bars" aria-live="polite"><div class="empty">Loading metrics...</div></div>
+              <div class="bar-legend" id="latency-legend">
+                <span><i style="background:var(--patina)"></i>2xx</span>
+                <span><i style="background:var(--slate)"></i>3xx</span>
+                <span><i style="background:var(--ochre)"></i>4xx</span>
+                <span><i style="background:var(--rust)"></i>5xx</span>
+              </div>
+              <div class="panel-foot" id="latency-foot">Bar height = share of requests by status class.</div>
+            </section>
+
+            <section class="panel" aria-labelledby="ckpt-heading">
+              <div class="panel-header">
+                <h2 id="ckpt-heading" class="panel-title">Checkpoint activity</h2>
+                <span class="panel-meta">org jobs</span>
+              </div>
+              <div id="ckpt-body" class="kv-rows" aria-live="polite"><div class="empty">Loading checkpoints...</div></div>
+              <div class="panel-foot">Latest committed checkpoint per job.</div>
+            </section>
+          </div>
+
+          <div class="split-even">
+            <section class="panel" aria-labelledby="summary-heading">
+              <div class="panel-header">
+                <h2 id="summary-heading" class="panel-title">Job history summary</h2>
+                <span class="panel-meta">/v1/analytics/summary</span>
+              </div>
+              <div id="summary-body" class="kv-rows" aria-live="polite"><div class="empty">Loading analytics...</div></div>
+            </section>
+
+            <section class="panel" aria-labelledby="fail-heading">
+              <div class="panel-header">
+                <h2 id="fail-heading" class="panel-title">Recovery &amp; failures</h2>
+                <span class="panel-meta">preemptions + terminal states</span>
+              </div>
+              <div id="fail-body" class="kv-rows" aria-live="polite"><div class="empty">Loading job events...</div></div>
+            </section>
+          </div>
+
+          <section class="panel" aria-labelledby="metrics-heading">
+            <div class="panel-header">
+              <h2 id="metrics-heading" class="panel-title">Raw control-plane metrics</h2>
+              <span class="panel-meta">/metrics · Prometheus text</span>
+            </div>
+            <pre id="metrics-body" class="metrics" aria-live="polite">Loading metrics...</pre>
+          </section>
+        </section>
+
+        <!-- ============ GOVERNANCE ============ -->
+        <section id="view-gov" class="view" hidden aria-label="Governance">
+          <div class="split-even">
+            <section class="panel" aria-labelledby="keys-heading">
+              <div class="panel-header">
+                <h2 id="keys-heading" class="panel-title">API keys — session credential</h2>
+                <span class="panel-meta">masked · no key-management API</span>
+              </div>
+              <div class="table-wrap">
+                <table aria-label="API keys">
+                  <thead><tr>
+                    <th scope="col">Key</th><th scope="col">Scope</th>
+                    <th scope="col">Rate Limit</th><th scope="col">Status</th>
+                  </tr></thead>
+                  <tbody id="keys-body">
+                    <tr><td colspan="4" class="empty">No credential entered — paste a Bearer API key above.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="panel-foot">Provisioned server-side (<code>WithOrgAPIKeys</code>). No <code>/v1/keys</code> endpoint — nothing simulated.</div>
+            </section>
+
+            <section class="panel" aria-labelledby="gov-wh-heading">
+              <div class="panel-header">
+                <h2 id="gov-wh-heading" class="panel-title">Webhook delivery</h2>
+                <span class="panel-meta">/metrics · HMAC-signed</span>
+              </div>
+              <div id="gov-wh-body" class="kv-rows" aria-live="polite"><div class="empty">Loading webhook stats...</div></div>
+              <div class="panel-foot">Failed deliveries dead-letter; dropped events are counted.</div>
+            </section>
+          </div>
 
           <section class="panel" aria-labelledby="tenant-heading">
             <div class="panel-header">
               <h2 id="tenant-heading" class="panel-title">Tenant boundaries</h2>
             </div>
             <div class="kv-rows">
-              <div class="kv-row"><span class="k body-text" style="font-family:var(--font-body);font-size:11.5px;">· Jobs scoped to organization on every coordinator op (X-Org-ID)</span></div>
-              <div class="kv-row"><span class="k body-text" style="font-family:var(--font-body);font-size:11.5px;">· Org-scoped Bearer tokens map token → org server-side</span></div>
-              <div class="kv-row"><span class="k body-text" style="font-family:var(--font-body);font-size:11.5px;">· Per-org token-bucket rate limiting at the API layer</span></div>
-              <div class="kv-row"><span class="k body-text" style="font-family:var(--font-body);font-size:11.5px;">· Graceful worker drain before lease revocation</span></div>
-              <div class="kv-row"><span class="k" style="color:var(--text-low);font-family:var(--font-body);font-size:11.5px;">No SOC2/ISO claims — controls as implemented in code only.</span></div>
+              <div class="kv-row"><span class="k body" style="font-size:11.5px;">· Jobs scoped to organization on every coordinator op (X-Org-ID)</span></div>
+              <div class="kv-row"><span class="k body" style="font-size:11.5px;">· Org-scoped Bearer tokens map token → org server-side</span></div>
+              <div class="kv-row"><span class="k body" style="font-size:11.5px;">· Per-org token-bucket rate limiting at the API layer</span></div>
+              <div class="kv-row"><span class="k body" style="font-size:11.5px;">· Graceful worker drain before lease revocation</span></div>
+              <div class="kv-row"><span class="k" style="color:var(--text-low);font-size:11.5px;">No SOC2/ISO claims — controls as implemented in code only.</span></div>
             </div>
           </section>
+        </section>
+
+        <!-- ============ JOB DETAIL ============ -->
+        <section id="view-job" class="view" hidden aria-label="Job detail">
+          <div class="detail-head">
+            <button id="job-back" class="btn ghost btn-sm" type="button">← Back</button>
+            <h2 id="job-title">Job</h2>
+            <span id="job-status"></span>
+            <span style="flex:1"></span>
+            <button id="job-cancel" class="btn danger btn-sm" type="button" hidden>Cancel Job</button>
+          </div>
+          <div class="detail-grid">
+            <section class="panel" aria-labelledby="job-lease-heading">
+              <div class="panel-header">
+                <h2 id="job-lease-heading" class="panel-title">Lease</h2>
+                <span class="panel-meta">/v1/jobs/{id}</span>
+              </div>
+              <div id="job-lease-body" class="kv-rows" aria-live="polite"><div class="empty">Loading...</div></div>
+            </section>
+            <section class="panel" aria-labelledby="job-telemetry-heading">
+              <div class="panel-header">
+                <h2 id="job-telemetry-heading" class="panel-title">Telemetry &amp; ETA</h2>
+                <span class="panel-meta">heartbeat + forecast</span>
+              </div>
+              <div id="job-telemetry-body" class="kv-rows" aria-live="polite"><div class="empty">Loading...</div></div>
+            </section>
+          </div>
+          <section class="panel" aria-labelledby="job-timeline-heading">
+            <div class="panel-header">
+              <h2 id="job-timeline-heading" class="panel-title">Lease timeline</h2>
+              <span class="panel-meta">submit → assign → steps → preemptions → checkpoints</span>
+            </div>
+            <div id="job-timeline-body" class="timeline" aria-live="polite"><div class="empty">Loading...</div></div>
+          </section>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>ComputeHarbor Control Plane Console · MIT licensed · Built by Creova</span>
+        <span id="footer-clock">--</span>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<!-- Submit job modal -->
+<div id="submit-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="submit-title">
+  <div class="modal">
+    <h2 id="submit-title">New fine-tuning job</h2>
+    <div class="sub">Submit a LoRA spot lease — the scheduler places it on the cheapest measured pool with capacity.</div>
+    <form id="submit-form">
+      <div class="form-grid">
+        <div class="full">
+          <label for="f-job-id">Job ID</label>
+          <input id="f-job-id" type="text" required placeholder="job-001" autocomplete="off">
+        </div>
+        <div>
+          <label for="f-gpu">GPU SKU</label>
+          <input id="f-gpu" type="text" list="gpu-list" required placeholder="nvidia-a100-80gb" autocomplete="off">
+          <datalist id="gpu-list"></datalist>
+        </div>
+        <div>
+          <label for="f-steps">Target steps</label>
+          <input id="f-steps" type="number" min="1" value="30" required>
+        </div>
+        <div>
+          <label for="f-preempt">Max preemptions</label>
+          <input id="f-preempt" type="number" min="0" value="3" required>
         </div>
       </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <span>ComputeHarbor Control Plane Console · MIT licensed · Built by Creova</span>
-    <span>Keyboard: Tab to navigate · Enter to refresh</span>
-  </footer>
+      <div id="submit-msg" class="form-msg"></div>
+      <div class="modal-actions">
+        <button type="button" id="submit-cancel" class="btn ghost">Cancel</button>
+        <button type="submit" id="submit-go" class="btn">Submit</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <script>
 (function () {
+  "use strict";
   var orgInput = document.getElementById("orgInput");
   var apiKeyInput = document.getElementById("apiKeyInput");
   var authBanner = document.getElementById("auth-error-banner");
   var refreshBtn = document.getElementById("refresh-btn");
   var healthBadge = document.getElementById("health-badge");
+  var healthDot = document.getElementById("health-dot");
+  var orgLabel = document.getElementById("org-label");
+  var viewTitle = document.getElementById("view-title");
   var API_KEY_STORAGE_KEY = "ch_api_key";
   var lastJobs = [];
   var lastMetrics = "";
+  var lastForecast = null;
+  var currentView = "workloads";
+  var currentJobId = null;
+
+  var TITLES = {
+    workloads: "Workloads",
+    fleet: "Fleet & Placement",
+    ops: "Observability & Ops",
+    gov: "Governance & API Keys",
+    job: "Job Detail"
+  };
 
   try {
     var savedKey = sessionStorage.getItem(API_KEY_STORAGE_KEY);
-    if (savedKey) {
-      apiKeyInput.value = savedKey;
-    }
+    if (savedKey) apiKeyInput.value = savedKey;
   } catch (e) {}
+
+  function orgId() { return (orgInput.value || "").trim() || "org-demo"; }
 
   function persistApiKey() {
     try {
       var val = (apiKeyInput.value || "").trim();
-      if (val) {
-        sessionStorage.setItem(API_KEY_STORAGE_KEY, val);
-      } else {
-        sessionStorage.removeItem(API_KEY_STORAGE_KEY);
-      }
+      if (val) sessionStorage.setItem(API_KEY_STORAGE_KEY, val);
+      else sessionStorage.removeItem(API_KEY_STORAGE_KEY);
     } catch (e) {}
   }
 
   function buildHeaders(extra) {
     var headers = {};
-    if (extra) {
-      Object.keys(extra).forEach(function (k) { headers[k] = extra[k]; });
-    }
+    if (extra) Object.keys(extra).forEach(function (k) { headers[k] = extra[k]; });
     var token = (apiKeyInput.value || "").trim();
-    if (token) {
-      headers["Authorization"] = "Bearer " + token;
-    }
+    if (token) headers["Authorization"] = "Bearer " + token;
     return headers;
   }
 
@@ -746,36 +756,30 @@ const uiHTML = `<!DOCTYPE html>
     authBanner.textContent = "API key required or invalid";
     authBanner.className = "auth-banner visible";
   }
-
-  function clearAuthError() {
-    authBanner.className = "auth-banner";
-  }
+  function clearAuthError() { authBanner.className = "auth-banner"; }
 
   async function fetchJSON(url, extraHeaders) {
     var res = await fetch(url, { headers: buildHeaders(extraHeaders) });
-    if (res.status === 401) {
-      showAuthError();
-    }
+    if (res.status === 401) showAuthError();
     var data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || ("HTTP " + res.status));
-    }
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
     return data;
   }
+  async function fetchText(url) {
+    var res = await fetch(url, { headers: buildHeaders() });
+    if (res.status === 401) showAuthError();
+    var text = await res.text();
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return text;
+  }
 
-  function usd(v) {
-    return "$" + Number(v || 0).toFixed(2);
-  }
-  function pct(v) {
-    return (Number(v || 0) * 100).toFixed(1) + "%";
-  }
+  function usd(v) { return "$" + Number(v || 0).toFixed(2); }
+  function pct(v) { return (Number(v || 0) * 100).toFixed(1) + "%"; }
   function esc(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-  // Pick first defined value across key spellings (Go structs without json tags
-  // serialize with capitalized field names).
   function pick(obj) {
     for (var i = 1; i < arguments.length; i++) {
       var v = obj[arguments[i]];
@@ -803,18 +807,14 @@ const uiHTML = `<!DOCTYPE html>
     });
     thead.appendChild(hr);
     table.appendChild(thead);
-
     var tbody = document.createElement("tbody");
     rows.forEach(function (cells) {
       var tr = document.createElement("tr");
       cells.forEach(function (cell, i) {
         var td = document.createElement("td");
         if (numericCols[i]) td.className = "num";
-        if (cell && cell.nodeType) {
-          td.appendChild(cell);
-        } else {
-          td.textContent = String(cell);
-        }
+        if (cell && cell.nodeType) td.appendChild(cell);
+        else td.textContent = String(cell);
         tr.appendChild(td);
       });
       tbody.appendChild(tr);
@@ -840,6 +840,12 @@ const uiHTML = `<!DOCTYPE html>
     if (sec < 60) return sec + "s";
     if (sec < 3600) return Math.floor(sec / 60) + "m";
     return Math.floor(sec / 3600) + "h";
+  }
+  function fmtEta(sec) {
+    if (sec === null || sec === undefined) return "—";
+    if (sec < 90) return Math.round(sec) + "s";
+    if (sec < 5400) return Math.round(sec / 60) + "m";
+    return (sec / 3600).toFixed(1) + "h";
   }
   function parseMetrics(text) {
     var out = { jobsByStatus: {}, preemptions: 0, checkpoints: 0, maxRecoveryMs: 0,
@@ -879,46 +885,43 @@ const uiHTML = `<!DOCTYPE html>
     return out;
   }
 
-  /* ---------- View tabs ---------- */
-  var tabs = {
-    fleet: document.getElementById("tab-fleet"),
-    ops: document.getElementById("tab-ops"),
-    gov: document.getElementById("tab-gov")
-  };
-  var views = {
-    fleet: document.getElementById("view-fleet"),
-    ops: document.getElementById("view-ops"),
-    gov: document.getElementById("view-gov")
-  };
-  function switchView(name) {
-    Object.keys(tabs).forEach(function (k) {
-      var active = k === name;
-      tabs[k].setAttribute("aria-selected", active ? "true" : "false");
-      views[k].hidden = !active;
+  /* ---------- View switching ---------- */
+  var views = ["workloads", "fleet", "ops", "gov", "job"];
+  function showView(name) {
+    currentView = name;
+    viewTitle.textContent = name === "job" ? ("Job · " + (currentJobId || "")) : TITLES[name];
+    views.forEach(function (v) {
+      var el = document.getElementById("view-" + v);
+      if (el) el.hidden = v !== name;
     });
+    document.querySelectorAll(".nav-btn").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-view") === name);
+    });
+    if (name === "gov") renderKeys();
+    refreshCurrent();
   }
-  tabs.fleet.addEventListener("click", function () { switchView("fleet"); });
-  tabs.ops.addEventListener("click", function () { switchView("ops"); });
-  tabs.gov.addEventListener("click", function () { switchView("gov"); renderKeys(); });
+  document.querySelectorAll(".nav-btn").forEach(function (b) {
+    b.addEventListener("click", function () { showView(b.getAttribute("data-view")); });
+  });
+  document.getElementById("job-back").addEventListener("click", function () {
+    currentJobId = null;
+    showView("workloads");
+  });
 
-  /* ---------- Fleet view fetchers ---------- */
+  /* ---------- Health ---------- */
   async function fetchHealth() {
     try {
       var res = await fetch("/healthz", { headers: buildHeaders() });
-      if (res.status === 401) {
-        showAuthError();
-      }
+      if (res.status === 401) showAuthError();
       var data = await res.json();
-      if (res.ok && data.status === "ok") {
-        healthBadge.textContent = "Health: OK";
-        healthBadge.className = "badge ok";
-      } else {
-        healthBadge.textContent = "Health: Degraded";
-        healthBadge.className = "badge err";
-      }
+      var ok = res.ok && data.status === "ok";
+      healthBadge.textContent = ok ? "Health: OK" : "Health: Degraded";
+      healthBadge.className = "badge " + (ok ? "ok" : "err");
+      healthDot.className = "health-dot " + (ok ? "ok" : "err");
     } catch (err) {
       healthBadge.textContent = "Health: Unreachable";
       healthBadge.className = "badge err";
+      healthDot.className = "health-dot err";
     }
   }
 
@@ -930,92 +933,369 @@ const uiHTML = `<!DOCTYPE html>
       var data = await res.json();
       if (res.status === 401) showAuthError();
       if (res.ok && data.status === "ready") {
-        val.textContent = "READY";
-        val.className = "val patina";
-        sub.textContent = "/readyz 200";
+        val.textContent = "READY"; val.className = "val patina"; sub.textContent = "/readyz 200";
       } else {
         val.textContent = String(data.status || "DEGRADED").toUpperCase();
-        val.className = "val rust";
+        val.className = "val"; val.style.color = "var(--rust)";
         sub.textContent = "/readyz " + res.status;
       }
     } catch (err) {
-      val.textContent = "UNREACHABLE";
-      val.className = "val rust";
-      sub.textContent = "request failed";
+      val.textContent = "UNREACHABLE"; val.className = "val";
+      val.style.color = "var(--rust)"; sub.textContent = "request failed";
     }
   }
 
-  async function fetchBilling(orgId) {
-    var savingsEl = document.getElementById("kpi-savings");
-    var savingsSub = document.getElementById("kpi-savings-sub");
-    var spendEl = document.getElementById("kpi-spend");
-    var spendSub = document.getElementById("kpi-spend-sub");
-    var set = function (id, v) { document.getElementById(id).textContent = v; };
+  /* ---------- Workloads ---------- */
+  async function fetchJobs() {
+    var container = document.getElementById("jobs-body");
     try {
-      var data = await fetchJSON("/v1/billing/summary", { "X-Org-ID": orgId });
-      savingsEl.textContent = usd(data.net_savings_usd);
-      savingsEl.className = "val patina";
-      savingsSub.textContent = pct(data.net_savings_fraction) + " net savings (" + usd(data.platform_fee_usd) + " fee)";
-      spendEl.textContent = usd(data.estimated_spot_usd);
-      spendEl.className = "val copper";
-      spendSub.textContent = "vs " + usd(data.estimated_on_demand_usd) + " on-demand";
-      set("kpi-jobs", String(data.total_jobs || 0));
-      set("kpi-jobs-sub", (data.completed_jobs || 0) + " completed · " + (data.total_steps || 0) + " steps · " + (data.total_preemptions || 0) + " preemptions");
+      var data = await fetchJSON("/v1/jobs", { "X-Org-ID": orgId() });
+      lastJobs = Array.isArray(data) ? data : [];
+      renderWorkloadKPIs();
+      renderJobsTable();
+      renderCheckpoints();
+      renderFailures();
+      renderHeartbeatStat();
+      if (currentView === "job" && currentJobId) loadJobDetail(currentJobId);
+    } catch (err) {
+      lastJobs = [];
+      clearAndMsg(container, "Failed to load jobs: " + err.message, true);
+    }
+  }
+
+  function renderWorkloadKPIs() {
+    var active = lastJobs.filter(function (j) {
+      return j.status === "RUNNING" || j.status === "QUEUED" || j.status === "MIGRATING" || j.status === "CHECKPOINTING";
+    });
+    var gpus = 0;
+    active.forEach(function (j) { if (j.worker_node_id) gpus += 1; });
+    var preempt = lastJobs.reduce(function (s, j) { return s + (j.preemption_count || 0); }, 0);
+    var set = function (id, v) { document.getElementById(id).textContent = v; };
+    set("kpi-active", String(active.length));
+    set("kpi-active-sub", lastJobs.length + " total leases");
+    set("kpi-gpus", String(gpus));
+    set("kpi-gpus-sub", "assigned units");
+    set("kpi-preempt", String(preempt));
+    set("kpi-preempt-sub", "across " + lastJobs.length + " jobs");
+    fetchBilling().then(function (savings) {
+      set("kpi-savings", savings !== null ? usd(savings) : "--");
+      set("kpi-savings-sub", savings !== null ? "net of platform fee" : "billing unavailable");
+    });
+    orgLabel.textContent = orgId();
+  }
+
+  function etaForJob(job) {
+    if (!lastForecast || !lastForecast.jobs) return null;
+    for (var i = 0; i < lastForecast.jobs.length; i++) {
+      if (lastForecast.jobs[i].job_id === job.job_id) return lastForecast.jobs[i];
+    }
+    return null;
+  }
+
+  function renderJobsTable() {
+    var container = document.getElementById("jobs-body");
+    if (lastJobs.length === 0) {
+      clearAndMsg(container, "No jobs found for organization " + orgId() + ". Submit one to get started.", false);
+      return;
+    }
+    var rows = lastJobs.map(function (job) {
+      var fc = etaForJob(job);
+      var etaCell = document.createElement("span");
+      etaCell.className = "dim";
+      etaCell.textContent = fc && fc.eta_sec != null ? fmtEta(fc.eta_sec) : "—";
+      var tr = document.createElement("tr");
+      tr.className = "job-row";
+      tr.setAttribute("data-job", job.job_id);
+      [
+        job.job_id, statusPill(job.status), job.gpu,
+        job.worker_node_id || "—",
+        (job.current_step || 0) + " / " + (job.target_steps || 0),
+        etaCell,
+        job.updated_at ? new Date(job.updated_at).toLocaleString() : "—"
+      ].forEach(function (cell, i) {
+        var td = document.createElement("td");
+        if (i === 4) td.className = "num";
+        if (cell && cell.nodeType) td.appendChild(cell);
+        else td.textContent = String(cell);
+        tr.appendChild(td);
+      });
+      tr.addEventListener("click", function () { openJob(job.job_id); });
+      return tr;
+    });
+    var table = document.createElement("table");
+    var thead = document.createElement("thead");
+    var hr = document.createElement("tr");
+    ["Job", "Status", "GPU", "Worker", "Progress", "ETA", "Updated"].forEach(function (h) {
+      var th = document.createElement("th");
+      th.setAttribute("scope", "col");
+      th.textContent = h;
+      if (h === "Progress") th.className = "num";
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+    table.appendChild(thead);
+    var tbody = document.createElement("tbody");
+    rows.forEach(function (tr) { tbody.appendChild(tr); });
+    table.appendChild(tbody);
+    container.textContent = "";
+    container.appendChild(table);
+  }
+
+  async function fetchForecast() {
+    var el = document.getElementById("forecast-body");
+    try {
+      lastForecast = await fetchJSON("/v1/analytics/forecast", { "X-Org-ID": orgId() });
+      el.textContent = "";
+      if (lastForecast.history_enabled === false) {
+        clearAndMsg(el, "History store disabled — ETA and demand stats unavailable.", false);
+      }
+      var cap = lastForecast.capacity || [];
+      cap.forEach(function (c) {
+        var row = document.createElement("div");
+        row.className = "kv-row";
+        var k = document.createElement("span"); k.className = "k";
+        k.textContent = c.gpu + " · queued " + c.queued_jobs + " / active " + c.active_jobs;
+        var v = document.createElement("span");
+        v.className = "v " + (c.fits_queued ? "ok" : "warn");
+        v.textContent = c.free_units + " free units" + (c.fits_queued ? " · fits" : " · short");
+        row.appendChild(k); row.appendChild(v);
+        el.appendChild(row);
+      });
+      if (cap.length === 0) {
+        var d = lastForecast.demand;
+        if (d) {
+          var row = document.createElement("div");
+          row.className = "kv-row";
+          var k = document.createElement("span"); k.className = "k";
+          k.textContent = "demand · submits 1h/24h";
+          var v = document.createElement("span"); v.className = "v info";
+          v.textContent = (d.submits_1h || 0) + " / " + (d.submits_24h || 0);
+          row.appendChild(k); row.appendChild(v);
+          el.appendChild(row);
+        } else {
+          clearAndMsg(el, "No capacity data yet.", false);
+        }
+      }
+      renderJobsTable();
+    } catch (err) {
+      lastForecast = null;
+      clearAndMsg(el, "Forecast unavailable: " + err.message, true);
+    }
+  }
+
+  async function fetchBilling() {
+    try {
+      var data = await fetchJSON("/v1/billing/summary", { "X-Org-ID": orgId() });
+      var set = function (id, v) { document.getElementById(id).textContent = v; };
       set("ledger-ondemand", usd(data.estimated_on_demand_usd));
       set("ledger-spot", usd(data.estimated_spot_usd));
       set("ledger-fee", usd(data.platform_fee_usd));
       set("ledger-net", usd(data.net_savings_usd) + " saved (" + pct(data.net_savings_fraction) + ")");
+      return data.net_savings_usd;
     } catch (err) {
-      savingsEl.textContent = "--";
-      savingsSub.textContent = "Error: " + err.message;
-      spendEl.textContent = "--";
-      spendSub.textContent = "--";
       ["ledger-ondemand", "ledger-spot", "ledger-fee", "ledger-net"].forEach(function (id) {
-        set(id, "unavailable");
+        document.getElementById(id).textContent = "unavailable";
       });
+      return null;
     }
   }
 
-  async function fetchFleet() {
-    var container = document.getElementById("fleet-body");
-    var topPool = document.getElementById("kpi-top-pool");
-    var topPoolSub = document.getElementById("kpi-top-pool-sub");
+  /* ---------- Job detail ---------- */
+  function openJob(jobId) {
+    currentJobId = jobId;
+    showView("job");
+  }
+
+  function kv(el, k, v, cls) {
+    var row = document.createElement("div");
+    row.className = "kv-row";
+    var ks = document.createElement("span"); ks.className = "k"; ks.textContent = k;
+    var vs = document.createElement("span"); vs.className = "v " + (cls || ""); vs.textContent = v;
+    row.appendChild(ks); row.appendChild(vs);
+    el.appendChild(row);
+  }
+
+  async function loadJobDetail(jobId) {
+    var leaseEl = document.getElementById("job-lease-body");
+    var telEl = document.getElementById("job-telemetry-body");
+    var tlEl = document.getElementById("job-timeline-body");
+    var title = document.getElementById("job-title");
+    var statusEl = document.getElementById("job-status");
+    var cancelBtn = document.getElementById("job-cancel");
     try {
-      var data = await fetchJSON("/v1/fleet/rank?min_vram=24");
-      if (!Array.isArray(data) || data.length === 0) {
-        topPool.textContent = "None";
-        topPoolSub.textContent = "No matching pools";
-        clearAndMsg(container, "No fleet pools matched min_vram=24.", false);
+      var job = await fetchJSON("/v1/jobs/" + encodeURIComponent(jobId), { "X-Org-ID": orgId() });
+      title.textContent = job.job_id;
+      statusEl.innerHTML = "";
+      statusEl.appendChild(statusPill(job.status));
+      var terminal = ["COMPLETED", "FAILED", "CANCELLED"].indexOf(job.status) >= 0;
+      cancelBtn.hidden = terminal;
+
+      leaseEl.textContent = "";
+      kv(leaseEl, "job_id", job.job_id);
+      kv(leaseEl, "gpu", job.gpu);
+      kv(leaseEl, "worker_node_id", job.worker_node_id || "—");
+      kv(leaseEl, "target_steps", String(job.target_steps || 0));
+      kv(leaseEl, "current_step", String(job.current_step || 0));
+      kv(leaseEl, "preemptions", (job.preemption_count || 0) + " / " + (job.max_preemptions || 0));
+      kv(leaseEl, "last_heartbeat", job.last_heartbeat_at ? fmtAge(heartbeatAge(job.last_heartbeat_at)) + " ago" : "—");
+      kv(leaseEl, "updated_at", job.updated_at ? new Date(job.updated_at).toLocaleString() : "—");
+      if (job.latest_checkpoint) {
+        var c = job.latest_checkpoint;
+        kv(leaseEl, "latest_checkpoint", "step " + c.step + " · epoch " + (c.epoch || 0) + " · loss " + Number(c.loss || 0).toFixed(4), "ok");
+      }
+      if (job.last_recovery_dur_ms) {
+        kv(leaseEl, "last_recovery", job.last_recovery_dur_ms + " ms", "info");
+      }
+      if (job.preempted_at) {
+        kv(leaseEl, "preempted_at", new Date(job.preempted_at).toLocaleString(), "warn");
+      }
+
+      telEl.textContent = "";
+      var fc = etaForJob(job);
+      var t = job.telemetry || {};
+      kv(telEl, "step_time_ms", t.step_time_ms ? Number(t.step_time_ms).toFixed(1) : "—", "info");
+      kv(telEl, "telemetry_step", t.step !== undefined ? String(t.step) : "—");
+      kv(telEl, "loss", t.loss !== undefined ? Number(t.loss).toFixed(4) : "—");
+      kv(telEl, "train_elapsed", t.train_elapsed_sec !== undefined ? Number(t.train_elapsed_sec).toFixed(1) + "s" : "—");
+      kv(telEl, "checkpoint_bytes", t.checkpoint_bytes ? (t.checkpoint_bytes / 1048576).toFixed(1) + " MiB" : "—");
+      if (t.gpu_util_pct !== undefined && t.gpu_util_pct !== null) {
+        kv(telEl, "gpu_util", Number(t.gpu_util_pct).toFixed(0) + "%", "info");
+      }
+      kv(telEl, "observed_active", job.observed_active_sec ? Number(job.observed_active_sec).toFixed(1) + "s" : "—");
+      if (fc) {
+        kv(telEl, "eta_sec", fc.eta_sec != null ? fmtEta(fc.eta_sec) : "—", "ok");
+        if (fc.eta_sec_upper != null) kv(telEl, "eta_upper", fmtEta(fc.eta_sec_upper), "warn");
+        if (fc.step_time_ms) kv(telEl, "step_time_src", fc.step_time_source || "—");
+      } else {
+        kv(telEl, "eta_sec", "—", "dim");
+      }
+
+      renderTimeline(job);
+    } catch (err) {
+      leaseEl.textContent = "";
+      clearAndMsg(leaseEl, "Failed to load job: " + err.message, true);
+      telEl.textContent = "";
+      tlEl.textContent = "";
+      clearAndMsg(tlEl, "No timeline data.", false);
+    }
+  }
+
+  function renderTimeline(job) {
+    var el = document.getElementById("job-timeline-body");
+    el.textContent = "";
+    var nodes = [
+      { label: "SUBMITTED", detail: job.updated_at ? new Date(job.updated_at).toLocaleTimeString() : "—", done: true },
+      { label: "ASSIGNED", detail: job.worker_node_id || "—", done: !!job.worker_node_id },
+      { label: "TRAINING", detail: (job.current_step || 0) + "/" + (job.target_steps || 0) + " steps", done: job.status === "RUNNING" || job.status === "COMPLETED" },
+      { label: "PREEMPTED ×" + (job.preemption_count || 0), detail: job.last_recovery_dur_ms ? "recovered " + job.last_recovery_dur_ms + "ms" : "—", done: (job.preemption_count || 0) > 0 && !!job.last_recovery_dur_ms },
+      { label: "CHECKPOINT", detail: job.latest_checkpoint ? "step " + job.latest_checkpoint.step : "—", done: !!job.latest_checkpoint },
+      { label: job.status, detail: job.status === "COMPLETED" ? "done" : "", done: job.status === "COMPLETED", now: ["RUNNING", "QUEUED", "MIGRATING", "CHECKPOINTING"].indexOf(job.status) >= 0 }
+    ];
+    nodes.forEach(function (n) {
+      var d = document.createElement("div");
+      d.className = "tl-node" + (n.done ? " done" : "") + (n.now ? " now" : "");
+      var t = document.createElement("div"); t.className = "t"; t.textContent = n.label;
+      var dd = document.createElement("div"); dd.className = "d"; dd.textContent = n.detail;
+      d.appendChild(t); d.appendChild(dd);
+      el.appendChild(d);
+    });
+  }
+
+  (function () {
+    var cancelBtn = document.getElementById("job-cancel");
+    cancelBtn.addEventListener("click", async function () {
+      if (!currentJobId) return;
+      if (!confirm("Cancel job " + currentJobId + "?")) return;
+      cancelBtn.disabled = true;
+      try {
+        await fetchJSON("/v1/jobs/" + encodeURIComponent(currentJobId) + "/cancel",
+          { "X-Org-ID": orgId() });
+        loadJobDetail(currentJobId);
+        fetchJobs();
+      } catch (err) {
+        alert("Cancel failed: " + err.message);
+      } finally {
+        cancelBtn.disabled = false;
+      }
+    });
+  })();
+
+  /* ---------- Fleet ---------- */
+  async function fetchNodes() {
+    var container = document.getElementById("nodes-body");
+    var kNodes = document.getElementById("fleet-kpi-nodes");
+    var kFree = document.getElementById("fleet-kpi-free");
+    try {
+      var data = await fetchJSON("/v1/nodes", { "X-Org-ID": orgId() });
+      var nodes = Array.isArray(data) ? data : [];
+      var totalFree = 0;
+      nodes.forEach(function (n) {
+        (n.gpus || []).forEach(function (g) { totalFree += g.available || 0; });
+      });
+      kNodes.textContent = String(nodes.length);
+      kNodes.className = "val" + (nodes.length ? " patina" : "");
+      document.getElementById("fleet-kpi-nodes-sub").textContent = nodes.filter(function (n) { return n.stale; }).length + " stale";
+      kFree.textContent = String(totalFree);
+      document.getElementById("fleet-kpi-free-sub").textContent = "units across " + nodes.length + " nodes";
+      if (nodes.length === 0) {
+        clearAndMsg(container, "No nodes registered. Start a worker with --node-gpus to join the fleet.", false);
         return;
       }
-      var best = data[0];
-      topPool.textContent = best.pool.gpu + " (" + best.pool.provider + ")";
-      topPoolSub.textContent = best.pool.region + " · " + usd(best.effective_hourly_usd) + "/hr · " + pct(best.net_savings_fraction) + " saved";
-
-      var rows = data.map(function (item) {
-        var p = item.pool;
+      var rows = nodes.map(function (n) {
+        var gpus = (n.gpus || []).map(function (g) {
+          return g.gpu + " ×" + g.count + " (" + (g.available || 0) + " free)";
+        }).join(", ") || "—";
+        var free = (n.gpus || []).reduce(function (s, g) { return s + (g.available || 0); }, 0);
+        var labels = n.labels ? Object.keys(n.labels).map(function (k) { return k + "=" + n.labels[k]; }).join(" ") : "—";
+        var state = document.createElement("span");
+        state.className = "status-pill " + (n.stale ? "status-failed" : "status-running");
+        state.textContent = n.stale ? "STALE" : "LIVE";
         return [
-          p.gpu,
-          p.provider,
-          p.region,
-          p.vram_gb + " GB",
-          usd(p.spot_hourly_usd),
-          usd(p.on_demand_hourly_usd),
-          usd(item.effective_hourly_usd),
-          pct(item.net_savings_fraction),
-          pct(p.availability_score),
-          Number(item.composite_score || 0).toFixed(3)
+          n.node_id, n.org_id || "shared", labels, gpus,
+          String(free), String(n.active_jobs || 0),
+          n.last_seen_at ? fmtAge(heartbeatAge(n.last_seen_at)) + " ago" : "—",
+          state
         ];
       });
       container.textContent = "";
       container.appendChild(buildTable(
-        ["GPU", "Provider", "Region", "VRAM", "Spot/hr", "On-Demand/hr", "Effective/hr", "Net Savings", "Availability", "Score"],
-        rows,
-        [false, false, false, true, true, true, true, true, true, true]
+        ["Node", "Org", "Pool", "GPUs", "Free", "Active Jobs", "Last Seen", "State"],
+        rows, [false, false, false, false, true, true, false, false]
       ));
     } catch (err) {
-      topPool.textContent = "--";
-      topPoolSub.textContent = "Error: " + err.message;
+      kNodes.textContent = "--"; kFree.textContent = "--";
+      clearAndMsg(container, "Failed to load nodes: " + err.message, true);
+    }
+  }
+
+  async function fetchFleetRank() {
+    var container = document.getElementById("fleet-body");
+    var topEl = document.getElementById("fleet-kpi-top");
+    var topSub = document.getElementById("fleet-kpi-top-sub");
+    try {
+      var data = await fetchJSON("/v1/fleet/rank?min_vram=24");
+      if (!Array.isArray(data) || data.length === 0) {
+        topEl.textContent = "None"; topSub.textContent = "no matching pools";
+        clearAndMsg(container, "No fleet pools matched min_vram=24.", false);
+        return;
+      }
+      var best = data[0];
+      topEl.textContent = best.pool.gpu;
+      topEl.style.fontSize = "22px"; topEl.style.lineHeight = "28px";
+      topSub.textContent = best.pool.provider + " " + best.pool.region + " · " + usd(best.effective_hourly_usd) + "/hr";
+      var rows = data.map(function (item) {
+        var p = item.pool;
+        return [p.gpu, p.provider, p.region, usd(p.spot_hourly_usd),
+          usd(item.effective_hourly_usd), pct(item.net_savings_fraction),
+          Number(item.composite_score || 0).toFixed(3)];
+      });
+      container.textContent = "";
+      container.appendChild(buildTable(
+        ["GPU", "Provider", "Region", "Spot/hr", "Effective/hr", "Net Savings", "Score"],
+        rows, [false, false, false, true, true, true, true]
+      ));
+    } catch (err) {
+      topEl.textContent = "--";
       clearAndMsg(container, "Failed to load fleet rankings: " + err.message, true);
     }
   }
@@ -1023,8 +1303,6 @@ const uiHTML = `<!DOCTYPE html>
   async function fetchPlacement() {
     var container = document.getElementById("placement-body");
     try {
-      // /v1/cost/rank serializes EstimateResult/PoolQuote without json tags,
-      // so keys arrive capitalized (Quote.GPU, NetCustomerCostUSD, ...).
       var data = await fetchJSON("/v1/cost/rank?min_vram=24&count=1&hours=6&fee=0.12");
       if (!Array.isArray(data) || data.length === 0) {
         clearAndMsg(container, "No pools matched min_vram=24.", false);
@@ -1038,11 +1316,8 @@ const uiHTML = `<!DOCTYPE html>
         var provider = pick(q, "Provider", "provider") || "";
         var region = pick(q, "Region", "region") || "";
         var spot = pick(q, "SpotHourlyUSD", "spot_hourly_usd") || 0;
-        var preempt = pick(q, "MeanPreemptionRateH", "mean_preemption_rate_h") || 0;
         var netCost = pick(item, "NetCustomerCostUSD", "net_customer_cost_usd") || 0;
         var netFrac = pick(item, "NetSavingsFraction", "net_savings_fraction") || 0;
-        var onDemand = pick(item, "OnDemandCostUSD", "on_demand_cost_usd") || 0;
-
         var card = document.createElement("div");
         card.className = "place-card" + (i === 0 ? " top" : "");
         var left = document.createElement("div");
@@ -1051,15 +1326,12 @@ const uiHTML = `<!DOCTYPE html>
         name.textContent = gpu + " · " + provider + " " + region;
         var sub = document.createElement("div");
         sub.className = "p-sub";
-        sub.textContent = "net " + usd(netCost) + " / " + (onDemand > 0 ? usd(onDemand) : "—") +
-          " est. · " + pct(netFrac) + " saved · preempt " + Number(preempt).toFixed(2) + "/h · spot " + usd(spot) + "/h";
-        left.appendChild(name);
-        left.appendChild(sub);
+        sub.textContent = "net " + usd(netCost) + " est. · " + pct(netFrac) + " saved · spot " + usd(spot) + "/h";
+        left.appendChild(name); left.appendChild(sub);
         var price = document.createElement("div");
         price.className = "p-price";
         price.textContent = usd(spot) + "/h";
-        card.appendChild(left);
-        card.appendChild(price);
+        card.appendChild(left); card.appendChild(price);
         list.appendChild(card);
       });
       container.textContent = "";
@@ -1069,76 +1341,7 @@ const uiHTML = `<!DOCTYPE html>
     }
   }
 
-  async function fetchJobs(orgId) {
-    var container = document.getElementById("jobs-body");
-    var workersBody = document.getElementById("workers-body");
-    try {
-      var data = await fetchJSON("/v1/jobs", { "X-Org-ID": orgId });
-      lastJobs = Array.isArray(data) ? data : [];
-      renderWorkers();
-      renderCheckpoints();
-      renderFailures();
-      if (lastJobs.length === 0) {
-        clearAndMsg(container, "No jobs found for organization " + orgId + ".", false);
-        return;
-      }
-      var rows = lastJobs.map(function (job) {
-        return [
-          job.job_id,
-          job.gpu,
-          statusPill(job.status),
-          job.worker_node_id || "-",
-          (job.current_step || 0) + " / " + (job.target_steps || 0),
-          (job.preemption_count || 0) + " / " + (job.max_preemptions || 0),
-          job.last_recovery_dur_ms ? (job.last_recovery_dur_ms + " ms") : "-",
-          job.updated_at ? new Date(job.updated_at).toLocaleString() : "-"
-        ];
-      });
-      container.textContent = "";
-      container.appendChild(buildTable(
-        ["Job ID", "GPU", "Status", "Worker", "Progress", "Preemptions", "Last Recovery", "Updated"],
-        rows,
-        [false, false, false, false, true, true, true, false]
-      ));
-      renderHeartbeatStat();
-    } catch (err) {
-      lastJobs = [];
-      clearAndMsg(container, "Failed to load jobs: " + err.message, true);
-      clearAndMsg(workersBody, "Failed to load jobs: " + err.message, true);
-    }
-  }
-
-  function renderWorkers() {
-    var workersBody = document.getElementById("workers-body");
-    var assigned = lastJobs.filter(function (j) { return j.worker_node_id; });
-    if (assigned.length === 0) {
-      clearAndMsg(workersBody, "No worker assignments for organization " + (orgInput.value || "").trim() + ".", false);
-      return;
-    }
-    var rows = assigned.map(function (job) {
-      var hb = heartbeatAge(job.last_heartbeat_at);
-      var hbCell = document.createElement("span");
-      hbCell.style.color = hb !== null && hb < 30 ? "var(--patina-bright)" : (hb !== null && hb < 120 ? "var(--ochre)" : "var(--rust)");
-      hbCell.textContent = "● " + fmtAge(hb);
-      var pctCell = document.createElement("span");
-      var denom = job.target_steps || 0;
-      pctCell.textContent = denom > 0 ? Math.round(100 * (job.current_step || 0) / denom) + "%" : "—";
-      return [
-        job.worker_node_id,
-        job.job_id,
-        statusPill(job.status),
-        hbCell,
-        pctCell
-      ];
-    });
-    workersBody.textContent = "";
-    workersBody.appendChild(buildTable(
-      ["Node", "Job", "Lease", "Heartbeat", "Progress"],
-      rows,
-      [false, false, false, false, true]
-    ));
-  }
-
+  /* ---------- Observability ---------- */
   function renderCheckpoints() {
     var el = document.getElementById("ckpt-body");
     var withCkpt = lastJobs.filter(function (j) { return j.latest_checkpoint; });
@@ -1151,14 +1354,12 @@ const uiHTML = `<!DOCTYPE html>
       var c = job.latest_checkpoint;
       var row = document.createElement("div");
       row.className = "kv-row";
-      var k = document.createElement("span");
-      k.className = "k";
+      var k = document.createElement("span"); k.className = "k";
       k.textContent = "ckpt_" + String(c.step).padStart(4, "0") + " · " + job.job_id;
       var v = document.createElement("span");
       v.className = "v " + (job.status === "COMPLETED" || job.status === "RUNNING" ? "ok" : "warn");
-      v.textContent = (job.status === "COMPLETED" ? "verified ✓" : "step " + c.step + " · " + (c.flush_latency_ms ? c.flush_latency_ms + "ms flush" : "committed"));
-      row.appendChild(k);
-      row.appendChild(v);
+      v.textContent = (job.status === "COMPLETED" ? "verified" : "step " + c.step + (c.flush_latency_ms ? " · " + c.flush_latency_ms + "ms flush" : " · committed"));
+      row.appendChild(k); row.appendChild(v);
       el.appendChild(row);
     });
   }
@@ -1176,20 +1377,16 @@ const uiHTML = `<!DOCTYPE html>
     interesting.slice(0, 10).forEach(function (job) {
       var row = document.createElement("div");
       row.className = "kv-row";
-      var k = document.createElement("span");
-      k.className = "k";
+      var k = document.createElement("span"); k.className = "k";
       k.textContent = job.job_id + (job.worker_node_id ? " · " + job.worker_node_id : "");
       var v = document.createElement("span");
-      var cls = "v";
-      var txt;
+      var cls = "v"; var txt;
       if (job.status === "FAILED") { cls += " err"; txt = "failed"; }
       else if (job.status === "CANCELLED") { cls += " warn"; txt = "cancelled"; }
       else if (job.last_recovery_dur_ms) { cls += " info"; txt = "recovered in " + job.last_recovery_dur_ms + "ms"; }
       else { cls += " warn"; txt = "preempted ×" + job.preemption_count; }
-      v.className = cls;
-      v.textContent = txt;
-      row.appendChild(k);
-      row.appendChild(v);
+      v.className = cls; v.textContent = txt;
+      row.appendChild(k); row.appendChild(v);
       el.appendChild(row);
     });
   }
@@ -1203,8 +1400,7 @@ const uiHTML = `<!DOCTYPE html>
     var el = document.getElementById("ops-hb");
     var sub = document.getElementById("ops-hb-sub");
     if (assigned.length === 0) {
-      el.textContent = "0/0";
-      sub.textContent = "no assigned workers";
+      el.textContent = "0/0"; sub.textContent = "no assigned workers";
       return;
     }
     el.textContent = fresh + "/" + assigned.length;
@@ -1212,19 +1408,36 @@ const uiHTML = `<!DOCTYPE html>
     sub.textContent = (assigned.length - fresh) + " stale or missing heartbeat";
   }
 
+  async function fetchAnalyticsSummary() {
+    var el = document.getElementById("summary-body");
+    try {
+      var s = await fetchJSON("/v1/analytics/summary", { "X-Org-ID": orgId() });
+      el.textContent = "";
+      kv(el, "total_jobs", String(s.total_jobs || 0));
+      var statuses = s.jobs_by_status || {};
+      Object.keys(statuses).forEach(function (k) {
+        kv(el, "status_" + k.toLowerCase(), String(statuses[k]));
+      });
+      kv(el, "total_steps", String(s.total_steps || 0));
+      kv(el, "total_preemptions", String(s.total_preemptions || 0));
+      kv(el, "observed_active", (s.total_observed_active_sec || 0).toFixed(1) + "s");
+      kv(el, "avg_step_time", s.avg_step_time_ms ? Number(s.avg_step_time_ms).toFixed(1) + "ms" : "—");
+      kv(el, "avg_recovery", s.avg_recovery_dur_ms ? s.avg_recovery_dur_ms + "ms" : "—");
+      var gpus = s.gpu_breakdown || {};
+      Object.keys(gpus).slice(0, 6).forEach(function (g) {
+        var r = gpus[g];
+        kv(el, "gpu_" + g, r.jobs + " jobs · " + (r.completed || 0) + " done · " + (r.preemptions || 0) + " preempt");
+      });
+    } catch (err) {
+      clearAndMsg(el, "Analytics unavailable: " + err.message, true);
+    }
+  }
+
   async function fetchMetrics() {
     var pre = document.getElementById("metrics-body");
     try {
-      var res = await fetch("/metrics", { headers: buildHeaders() });
-      if (res.status === 401) {
-        showAuthError();
-      }
-      var text = await res.text();
-      if (!res.ok) {
-        throw new Error("HTTP " + res.status);
-      }
-      lastMetrics = text;
-      pre.textContent = text;
+      lastMetrics = await fetchText("/metrics");
+      pre.textContent = lastMetrics;
       renderOpsStats();
       renderLatency();
       renderGovWebhooks();
@@ -1243,21 +1456,17 @@ const uiHTML = `<!DOCTYPE html>
     var total = 0;
     statuses.forEach(function (s) { total += m.jobsByStatus[s]; });
     if (statuses.length === 0) {
-      jobsEl.textContent = "--";
-      jobsSub.textContent = "no job metrics";
+      jobsEl.textContent = "--"; jobsSub.textContent = "no job metrics";
     } else {
-      jobsEl.textContent = String(total);
-      jobsEl.className = "val";
+      jobsEl.textContent = String(total); jobsEl.className = "val";
       jobsSub.textContent = statuses.map(function (s) {
         return s.toLowerCase().slice(0, 4) + " " + m.jobsByStatus[s];
       }).join(" · ");
     }
-
     var whEl = document.getElementById("ops-wh");
     var whSub = document.getElementById("ops-wh-sub");
     if (m.webhookDelivered === null && m.webhookFailed === null && m.webhookDropped === null) {
-      whEl.textContent = "—";
-      whSub.textContent = "no webhook dispatcher configured";
+      whEl.textContent = "—"; whSub.textContent = "no webhook dispatcher configured";
     } else {
       var d = m.webhookDelivered || 0, f = m.webhookFailed || 0, dr = m.webhookDropped || 0;
       var denom = d + f + dr;
@@ -1272,8 +1481,6 @@ const uiHTML = `<!DOCTYPE html>
     var body = document.getElementById("latency-body");
     var foot = document.getElementById("latency-foot");
     var classes = ["2xx", "3xx", "4xx", "5xx"];
-    var max = 0;
-    classes.forEach(function (c) { if (m.httpByClass[c] > max) max = m.httpByClass[c]; });
     if (m.httpTotal === 0) {
       clearAndMsg(body, "No HTTP request metrics recorded yet.", false);
       foot.textContent = "Bar height = share of requests by status class. Avg latency: --";
@@ -1284,112 +1491,145 @@ const uiHTML = `<!DOCTYPE html>
     classes.forEach(function (c) {
       var bar = document.createElement("div");
       bar.className = "bar " + clsMap[c];
-      var share = max > 0 ? Math.max(4, Math.round(100 * m.httpByClass[c] / max)) : 4;
-      bar.style.height = share + "%";
+      bar.style.height = Math.max(4, Math.round(100 * m.httpByClass[c] / m.httpTotal)) + "px";
       bar.title = c + ": " + m.httpByClass[c] + " requests";
       body.appendChild(bar);
     });
-    var avgMs = m.httpTotal > 0 ? (m.httpDurSum / m.httpTotal) * 1000 : 0;
-    foot.textContent = "Bar height = share of requests by status class · " + m.httpTotal + " total · avg latency " + avgMs.toFixed(1) + "ms · preemptions " + m.preemptions + " · checkpoints " + m.checkpoints;
+    var avg = m.httpTotal > 0 ? (m.httpDurSum / m.httpTotal * 1000).toFixed(1) : "--";
+    foot.textContent = "Bar height = share of requests by status class. Avg latency: " + avg + "ms · total " + m.httpTotal;
   }
 
   function renderGovWebhooks() {
     var el = document.getElementById("gov-wh-body");
     var m = parseMetrics(lastMetrics);
+    el.textContent = "";
     if (m.webhookDelivered === null && m.webhookFailed === null && m.webhookDropped === null) {
-      clearAndMsg(el, "No webhook dispatcher configured on this server — counters unavailable.", false);
+      clearAndMsg(el, "No webhook dispatcher configured.", false);
       return;
     }
-    el.textContent = "";
-    var rows = [
-      ["webhook.delivered", m.webhookDelivered || 0, "ok"],
-      ["webhook.failed", m.webhookFailed || 0, (m.webhookFailed || 0) > 0 ? "err" : "ok"],
-      ["webhook.dropped", m.webhookDropped || 0, (m.webhookDropped || 0) > 0 ? "warn" : "ok"]
-    ];
-    rows.forEach(function (r) {
-      var row = document.createElement("div");
-      row.className = "kv-row";
-      var k = document.createElement("span");
-      k.className = "k";
-      k.textContent = r[0];
-      var v = document.createElement("span");
-      v.className = "v " + r[2];
-      v.textContent = String(r[1]);
-      row.appendChild(k);
-      row.appendChild(v);
-      el.appendChild(row);
-    });
-  }
-
-  function maskKey(token) {
-    if (!token) return "";
-    if (token.length <= 8) return "••••••••";
-    var head = token.slice(0, 3);
-    var tail = token.slice(-4);
-    return head + "…" + "•".repeat(Math.max(4, Math.min(12, token.length - 7))) + tail;
+    kv(el, "delivered", String(m.webhookDelivered || 0), "ok");
+    kv(el, "failed", String(m.webhookFailed || 0), (m.webhookFailed || 0) > 0 ? "err" : "");
+    kv(el, "dropped", String(m.webhookDropped || 0), (m.webhookDropped || 0) > 0 ? "warn" : "");
   }
 
   function renderKeys() {
     var tbody = document.getElementById("keys-body");
     var token = (apiKeyInput.value || "").trim();
     tbody.textContent = "";
-    var tr = document.createElement("tr");
-    var cells = [
-      maskKey(token) || "—",
-      "org-scoped Bearer · all /v1 routes",
-      "server-configured (OrgRateLimiter)",
-      token ? "ACTIVE" : "EMPTY"
-    ];
-    cells.forEach(function (c, i) {
+    if (!token) {
+      var tr = document.createElement("tr");
       var td = document.createElement("td");
-      if (i === 0) { td.className = "hi"; }
-      if (i === 3) {
-        var pill = document.createElement("span");
-        pill.className = "status-pill " + (token ? "pill-ok" : "pill-warn");
-        pill.textContent = c;
-        td.appendChild(pill);
-      } else {
-        td.textContent = c;
-      }
-      tr.appendChild(td);
+      td.colSpan = 4; td.className = "empty";
+      td.textContent = "No credential entered — paste a Bearer API key above.";
+      tr.appendChild(td); tbody.appendChild(tr);
+      return;
+    }
+    var masked = token.length > 8 ? token.slice(0, 4) + "…" + token.slice(-4) : "••••";
+    var rows = [[masked, orgId(), "per-org token bucket", "session"]];
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      r.forEach(function (c) {
+        var td = document.createElement("td"); td.textContent = c; tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
     });
-    tbody.appendChild(tr);
   }
 
-  async function refreshAll() {
-    var orgId = (orgInput.value || "").trim() || "org-demo";
-    orgInput.value = orgId;
-    persistApiKey();
-    clearAuthError();
-    refreshBtn.disabled = true;
+  /* ---------- Submit job ---------- */
+  var modal = document.getElementById("submit-modal");
+  document.getElementById("submit-job-btn").addEventListener("click", function () {
+    document.getElementById("submit-msg").textContent = "";
+    document.getElementById("submit-msg").className = "form-msg";
+    modal.classList.add("open");
+    document.getElementById("f-job-id").focus();
+  });
+  document.getElementById("submit-cancel").addEventListener("click", function () {
+    modal.classList.remove("open");
+  });
+  modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("open"); });
+
+  document.getElementById("submit-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var msg = document.getElementById("submit-msg");
+    var go = document.getElementById("submit-go");
+    msg.textContent = ""; msg.className = "form-msg";
+    go.disabled = true;
+    var payload = {
+      job_id: document.getElementById("f-job-id").value.trim(),
+      org_id: orgId(),
+      gpu: document.getElementById("f-gpu").value.trim(),
+      target_steps: parseInt(document.getElementById("f-steps").value, 10),
+      max_preemptions: parseInt(document.getElementById("f-preempt").value, 10)
+    };
     try {
-      await Promise.all([
-        fetchHealth(),
-        fetchReadyz(),
-        fetchBilling(orgId),
-        fetchFleet(),
-        fetchPlacement(),
-        fetchJobs(orgId),
-        fetchMetrics()
-      ]);
-      renderKeys();
-      renderHeartbeatStat();
+      var res = await fetch("/v1/jobs", {
+        method: "POST",
+        headers: buildHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(payload)
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+      msg.textContent = "Submitted " + data.job_id + " — QUEUED. Workers will pick it up.";
+      msg.className = "form-msg ok";
+      setTimeout(function () { modal.classList.remove("open"); fetchJobs(); }, 1200);
+    } catch (err) {
+      msg.textContent = "Submit failed: " + err.message;
+      msg.className = "form-msg err";
     } finally {
-      refreshBtn.disabled = false;
+      go.disabled = false;
+    }
+  });
+
+  async function fetchGpuList() {
+    try {
+      var data = await fetchJSON("/v1/fleet/rank?min_vram=0");
+      var dl = document.getElementById("gpu-list");
+      dl.textContent = "";
+      var seen = {};
+      (Array.isArray(data) ? data : []).forEach(function (item) {
+        var p = item.pool || {};
+        if (p.gpu && !seen[p.gpu]) {
+          seen[p.gpu] = true;
+          var o = document.createElement("option");
+          o.value = p.gpu;
+          dl.appendChild(o);
+        }
+      });
+    } catch (e) {}
+  }
+
+  /* ---------- Refresh orchestration ---------- */
+  function refreshCurrent() {
+    fetchHealth();
+    if (currentView === "workloads") {
+      fetchJobs(); fetchForecast();
+    } else if (currentView === "fleet") {
+      fetchNodes(); fetchFleetRank(); fetchPlacement(); fetchBilling();
+    } else if (currentView === "ops") {
+      fetchMetrics(); fetchReadyz(); fetchAnalyticsSummary(); fetchJobs();
+    } else if (currentView === "gov") {
+      fetchMetrics();
+    } else if (currentView === "job" && currentJobId) {
+      loadJobDetail(currentJobId);
     }
   }
 
-  refreshBtn.addEventListener("click", refreshAll);
-  orgInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") refreshAll();
+  orgInput.addEventListener("change", function () { orgLabel.textContent = orgId(); refreshCurrent(); });
+  apiKeyInput.addEventListener("change", persistApiKey);
+  refreshBtn.addEventListener("click", refreshCurrent);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && modal.classList.contains("open")) modal.classList.remove("open");
   });
-  apiKeyInput.addEventListener("input", function () { persistApiKey(); renderKeys(); });
-  apiKeyInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") refreshAll();
-  });
-  refreshAll();
+
+  setInterval(function () {
+    document.getElementById("footer-clock").textContent = new Date().toLocaleTimeString();
+  }, 1000);
+  document.getElementById("footer-clock").textContent = new Date().toLocaleTimeString();
+
+  fetchGpuList();
+  showView("workloads");
+  setInterval(refreshCurrent, 5000);
 })();
 </script>
 </body>
-</html>
-`
+</html>`

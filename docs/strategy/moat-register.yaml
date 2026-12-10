@@ -1,0 +1,270 @@
+# Machine-readable moat register — computeharbor
+# Maturity scale (directive §17):
+#   M0 hypothesis | M1 research | M2 prototype | M3 verified (reproducible eval)
+#   M4 commercial (paying customers) | M5 compounding | M6 durable
+# Rules: never mark M4+ without customer evidence; update `latest_verified_result`
+# and `evidence` whenever a benchmark, test, or deployment lands.
+
+version: 1
+updated: "2026-12-10"
+
+moats:
+  - id: MOAT-01
+    name: Measured-economics flywheel
+    category: [scale_economies, proprietary_resources, switching_costs]
+    objective: >-
+      Every production job emits telemetry that flows back into cost ranking
+      and placement, so the system gets cheaper and safer the more it is used.
+    hypothesis: >-
+      Observed per-pool preemption/recovery/step-time data beats catalog
+      constants; a competitor starting today has no equivalent dataset.
+    capabilities:
+      - worker heartbeat telemetry (step, loss, step_time_ms, gpu util)
+      - durable JSONL job history + replay (pkg/history)
+      - per-(gpu,provider,region) pool_breakdown and pool profiles export
+      - /v1/analytics/profiles -> -profiles-file -> RankFleet/RankPoolsForWorkload
+      - cost-aware AutoAssignWorker placement
+      - ?window= recency decay for observed stats
+    status: M3
+    maturity_notes: >-
+      Verified live end-to-end (PRs #88-#98): labeled node -> history ->
+      pool_breakdown -> profiles export -> placement flip on observed stats.
+      Not M4: no paying customers generating organic traffic yet.
+    code_locations:
+      - pkg/history/history.go
+      - pkg/orchestrator/coordinator.go
+      - pkg/server/analytics.go
+      - pkg/cost/
+      - worker/src/computeharbor_worker/daemon.py
+    datasets: [job-history.jsonl, pool-profiles.json]
+    ip_implications: >-
+      Accumulated per-pool operational statistics are a proprietary dataset;
+      schema and export format are copyrightable; raw customer telemetry
+      remains org-scoped (see docs/legal/DATA_RIGHTS.md).
+    commercial_value: >-
+      Direct input to outcome-priced billing credibility and to placement
+      quality that competitors cannot match without equivalent history.
+    evaluation:
+      methodology: live e2e + unit tests; placement flip test
+        TestAutoAssignProfilesOverrideCatalogCost
+      baseline: catalog-constant ranking (no profiles)
+      acceptance_threshold: observed profile changes ranking decision
+      latest_verified_result: >-
+        2026-12: OCI pool loses to AWS once observed profile reports
+        30 preemptions/h + 300s recovery (PR #97).
+    evidence: [PR #96, PR #97, PR #98, docs/adr/013-forecast-capacity-planning.md]
+    risks:
+      - cold-start: new deployments have no history (mitigated: catalog fallback)
+      - history is per-deployment, not federated (by design; see DATA_RIGHTS)
+    next_milestone: first customer deployment generating organic profiles
+
+  - id: MOAT-02
+    name: Verified preemption-safe recovery
+    category: [process_power, brand_trust]
+    objective: >-
+      Provably lossless resume after SIGTERM/preemption — the property that
+      makes spot GPU training economically safe.
+    hypothesis: >-
+      Checkpoint-cursor resume with bit-for-bit parity is rare enough that
+      verified numbers become a trust asset no generic tool can claim.
+    capabilities:
+      - adapter-only safetensors checkpoints + manifest
+      - SIGTERM flush path (metadata preemption watcher, GCP/AWS)
+      - batch_inference cursor checkpoints
+      - chaos trial harness (tests/chaos) + computeharbor-benchmark
+      - make demo live replay
+    status: M3
+    maturity_notes: >-
+      Reproducible: docs/benchmark_results.json records 15 SIGTERMs, 0 parity
+      failures, median recovery 20.9ms (harness run; latest local run 60ms).
+      M4 pending: no customer has bet a production run on it yet.
+    code_locations:
+      - worker/src/computeharbor_worker/trainer.py
+      - worker/src/computeharbor_worker/checkpoint.py
+      - worker/src/computeharbor_worker/preemption.py
+      - worker/src/computeharbor_worker/batch_inference.py
+      - tests/chaos/test_sigterm_preemption.py
+      - worker/src/computeharbor_worker/benchmark.py
+    datasets: [benchmark_results.json]
+    ip_implications: >-
+      Checkpoint format + recovery protocol are copyrightable implementations;
+      chaos methodology is a trade secret candidate until published.
+    commercial_value: >-
+      The core claim in outreach ("15 real SIGTERMs, bit-for-bit parity").
+    evaluation:
+      methodology: alternating baseline/chaos trials, loss-curve + adapter
+        SHA-256 parity, recovery latency vs 30s SLA
+      baseline: naive restart-from-scratch (implicitly: parity failures)
+      acceptance_threshold: 100% parity, recovery << 30s SLA
+      latest_verified_result: >-
+        15/15 SIGTERMs recovered, 0 parity failures, median 20.9ms
+        (docs/benchmark_results.json).
+    evidence: [docs/benchmark_results.json, tests/chaos/, ADR-009, site benchmark page]
+    risks:
+      - Apple-Silicon/dev-machine numbers != production GPU numbers (disclose)
+      - parity proven for LoRA adapter path; batch_inference cursor proven
+        separately, not in same trial
+    next_milestone: run chaos trial on a real cloud GPU spot instance
+
+  - id: MOAT-03
+    name: Outcome-priced billing on verified savings
+    category: [counter_positioning]
+    objective: >-
+      Charge a platform fee only on measured net savings — a pricing model
+      incumbent GPU clouds and schedulers cannot copy without cannibalizing
+      their revenue.
+    hypothesis: >-
+      "Pay 12% of verified savings" is credible only because telemetry +
+      billing are measured, not estimated; competitors selling raw compute
+      cannot adopt it without undercutting their own pricing.
+    capabilities:
+      - /v1/billing/summary with measured-cost preference
+        (observed_active_sec, measured recovery durations)
+      - platform fee fraction parameter (default 0.12, capped 0.5)
+      - net_savings_fraction aggregation fix (PR #93)
+    status: M2
+    maturity_notes: >-
+      Prototype: billing math is implemented and tested, but there is no
+      payment collection — fees are computed, not charged. M3 requires a
+      real invoice path; M4 requires a paying customer.
+    code_locations:
+      - pkg/orchestrator/billing.go
+      - pkg/server/billing.go
+      - pkg/cost/calculator.go
+    datasets: []
+    ip_implications: none significant (pricing model, not patentable per se)
+    commercial_value: >-
+      Aligns revenue with customer savings; the discovery-wave CTA.
+    evaluation:
+      methodology: unit tests on aggregation + live billing summary
+      baseline: flat subscription pricing
+      acceptance_threshold: fee == fraction of verified net savings
+      latest_verified_result: >-
+        billing e2e green; sub-cent rounding bug fixed (PR #93).
+    evidence: [pkg/orchestrator/billing.go, pkg/server/billing_test.go]
+    risks:
+      - no payment rails yet — fee is advisory until billing integration
+      - savings estimates are catalog-priced until customer profiles exist
+    next_milestone: invoice/checkout path or concierge manual invoicing
+      for first design partners
+
+  - id: MOAT-04
+    name: Fleet registry + cost-aware scheduling
+    category: [process_power, scale_economies]
+    objective: >-
+      Turn heterogeneous spot capacity into one schedulable fleet ranked by
+      measured effective cost.
+    hypothesis: >-
+      Combining node registry, capacity bin-packing, and profile-blended
+      cost scoring produces placement decisions no single-cloud scheduler
+      can replicate.
+    capabilities:
+      - POST /v1/nodes registry, heartbeat TTL, stale detection
+      - AutoAssignWorker with effective-hourly-cost ranking
+      - org-owned vs shared fleet split
+      - worker --pool daemon (register -> idle -> claim)
+    status: M3
+    maturity_notes: >-
+      Verified: cost-aware placement picks cheaper pool, observed profiles
+      flip decisions (PRs #90, #97, #99). Multi-node real-fleet test still
+      pending — all verification is single-node + simulated.
+    code_locations:
+      - pkg/orchestrator/coordinator.go (AutoAssignWorker)
+      - pkg/server/nodes.go
+      - pkg/cost/ (LookupRegionalPool, EffectiveHourlyUSD)
+      - worker/src/computeharbor_worker/daemon.py (pool mode)
+    datasets: []
+    ip_implications: scheduling heuristics copyrightable
+    commercial_value: >-
+      The "why not just run on Lambda/Vast.ai" answer — measured placement.
+    evaluation:
+      methodology: unit tests incl. profile-override flip; live e2e pool claim
+      baseline: free-units bin-packing without cost scoring
+      acceptance_threshold: cheaper measured pool wins; unlabeled fleets
+        unchanged
+      latest_verified_result: >-
+        2026-12: auto-assign picks OCI ($1.30 eff.) over AWS ($1.48);
+        observed preemption profile flips back to AWS (PR #97).
+    evidence: [PR #90, PR #97, PR #99, docs/adr/011, docs/adr/014]
+    risks:
+      - single-node verification only; real multi-pool fleet unproven
+      - catalog prices go stale (profiles mitigate only where history exists)
+    next_milestone: two real provider pools in one deployment
+
+  - id: MOAT-05
+    name: Per-org operational intelligence ledger
+    category: [switching_costs, proprietary_resources]
+    objective: >-
+      Each org accumulates job history, event timelines, forecasts, and
+      billing records that get more valuable the longer they run.
+    hypothesis: >-
+      ETA bounds, interruption rates, and savings reports derived from an
+      org's own history cannot be replicated by a competitor who starts
+      with a cold store.
+    capabilities:
+      - /v1/jobs/{id}/events lifecycle timeline
+      - /v1/analytics/summary|forecast|profiles with windowing
+      - billing ledger per org
+      - console job-detail + report views
+    status: M3
+    maturity_notes: >-
+      Technically verified; switching-cost value is M0 until real orgs
+      accumulate months of history. Data is portable (JSONL export path
+      implicit in file format) — deliberate, per DATA_RIGHTS.md.
+    code_locations:
+      - pkg/history/
+      - pkg/server/analytics.go
+      - pkg/server/ui.go (report view)
+    datasets: [job-history.jsonl]
+    ip_implications: event schema + aggregation methodology copyrightable
+    commercial_value: retention + the "your numbers" sales motion
+    evaluation:
+      methodology: endpoint tests + live verification
+      baseline: stateless job API (e.g. raw k8s jobs)
+      acceptance_threshold: org can answer "what did my fleet cost/lose"
+        from its own history
+      latest_verified_result: report view + events endpoint live (PR #102).
+    evidence: [PR #89, PR #94, PR #102]
+    risks:
+      - portability cuts both ways (churn is cheap) — accept: trust > lock-in
+      - per-deployment history doesn't aggregate across customers (privacy)
+    next_milestone: first org with >30d retained history
+
+  - id: MOAT-06
+    name: Open-core console + honest benchmarks
+    category: [brand_trust, counter_positioning]
+    objective: >-
+      Publish reproducible chaos benchmarks and a full console so trust is
+      earned through evidence, not claimed through marketing.
+    hypothesis: >-
+      In a market of vaporware benchmarks, a `make demo` anyone can run +
+      committed result JSON is a durable trust asset.
+    capabilities:
+      - make demo chaos replay
+      - docs/benchmark_results.json committed artifact
+      - /ui console (full brand-kit app)
+      - site/ product pages + docs
+      - MIT-licensed core + PyPI/GHCR distribution
+    status: M3
+    maturity_notes: >-
+      Verified and public. M4+ requires the discovery wave to convert trust
+      into conversations/revenue.
+    code_locations:
+      - tests/chaos/
+      - docs/benchmark_results.json
+      - site/
+      - pkg/server/ui.go
+    datasets: [benchmark_results.json]
+    ip_implications: brand assets copyrightable; MIT code is not moat itself
+      — the *verified numbers* are the asset
+    commercial_value: top-of-funnel for the discovery wave
+    evaluation:
+      methodology: benchmark artifact is reproducible via make demo
+      baseline: competitor marketing claims (unverifiable)
+      acceptance_threshold: third party can reproduce parity result
+      latest_verified_result: 15 SIGTERMs, 0 failures, 20.9ms median (committed).
+    evidence: [docs/benchmark_results.json, site/, PR #101]
+    risks:
+      - numbers are dev-machine LoRA runs, not cloud-GPU production runs
+      - open-core boundary not yet formalized (see IP_AND_LICENSING.md)
+    next_milestone: publish cloud-GPU benchmark run + methodology page

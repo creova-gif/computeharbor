@@ -1720,6 +1720,7 @@ components:
         - avg_recovery_dur_ms
         - gpu_breakdown
         - pool_breakdown
+        - workload_breakdown
       properties:
         org_id:
           type: string
@@ -1760,6 +1761,11 @@ components:
           additionalProperties:
             $ref: "#/components/schemas/PoolRollup"
           description: Per-pool rollups keyed by "gpu|provider|region" from worker node labels. Unlabeled nodes aggregate under empty provider/region.
+        workload_breakdown:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/GPURollup"
+          description: Per-workload rollups keyed by workload kind (training, batch_inference). Records predating the workload field count as training. Step-time and recovery semantics differ by workload, so pooled averages can mislead — use this dimension for comparisons.
 
     PoolRollup:
       type: object

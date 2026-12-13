@@ -230,3 +230,49 @@ func TestSummaryWindowExcludesStaleJobs(t *testing.T) {
 		t.Fatalf("expected 1 pool bucket in window, got %+v", win.PoolBreakdown)
 	}
 }
+
+func TestSummaryWorkloadBreakdown(t *testing.T) {
+	dir := t.TempDir()
+	st, err := Open(filepath.Join(dir, "history.jsonl"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	defer st.Close()
+
+	train := testLease("job-train", "org-a", orchestrator.StatusCompleted)
+	train.CurrentStep = 100
+	train.ObservedActiveSec = 90
+	train.Workload = orchestrator.WorkloadTraining
+	if err := st.Record(train, "job.completed"); err != nil {
+		t.Fatal(err)
+	}
+	infer := testLease("job-infer", "org-a", orchestrator.StatusCompleted)
+	infer.CurrentStep = 40
+	infer.ObservedActiveSec = 30
+	infer.Workload = orchestrator.WorkloadBatchInference
+	if err := st.Record(infer, "job.completed"); err != nil {
+		t.Fatal(err)
+	}
+	legacy := testLease("job-legacy", "org-a", orchestrator.StatusCompleted)
+	legacy.CurrentStep = 10
+	legacy.Workload = "" // pre-workload history
+	if err := st.Record(legacy, "job.completed"); err != nil {
+		t.Fatal(err)
+	}
+
+	sum := st.Summary("org-a")
+	if sum.TotalJobs != 3 {
+		t.Fatalf("expected 3 jobs, got %d", sum.TotalJobs)
+	}
+	tr, ok := sum.WorkloadBreakdown[orchestrator.WorkloadTraining]
+	if !ok {
+		t.Fatalf("missing training breakdown: %+v", sum.WorkloadBreakdown)
+	}
+	if tr.Jobs != 2 || tr.TotalSteps != 110 {
+		t.Fatalf("training rollup should pool explicit+legacy jobs: %+v", tr)
+	}
+	bi, ok := sum.WorkloadBreakdown[orchestrator.WorkloadBatchInference]
+	if !ok || bi.Jobs != 1 || bi.TotalSteps != 40 {
+		t.Fatalf("unexpected batch_inference rollup: %+v", bi)
+	}
+}

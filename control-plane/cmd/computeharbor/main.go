@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -129,7 +130,30 @@ type serveConfig struct {
 	webhookSecret    string
 	apiKey           string
 	orgAPIKeys       map[string]string
+	orgFees          map[string]float64
 	billingFee       float64
+}
+
+func parseOrgFees(spec string) (map[string]float64, error) {
+	if strings.TrimSpace(spec) == "" {
+		return nil, nil
+	}
+	out := make(map[string]float64)
+	for _, part := range strings.Split(spec, ",") {
+		part = strings.TrimSpace(part)
+		org, raw, ok := strings.Cut(part, "=")
+		org = strings.TrimSpace(org)
+		raw = strings.TrimSpace(raw)
+		if !ok || org == "" || raw == "" {
+			return nil, fmt.Errorf("invalid -org-fees entry %q: expected org_id=fee", part)
+		}
+		fee, err := strconv.ParseFloat(raw, 64)
+		if err != nil || fee <= 0 || fee > 0.5 {
+			return nil, fmt.Errorf("invalid -org-fees entry %q: fee must be a number in (0, 0.5]", part)
+		}
+		out[org] = fee
+	}
+	return out, nil
 }
 
 func parseOrgAPIKeys(spec string) (map[string]string, error) {
@@ -170,10 +194,15 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 	apiKey := fs.String("api-key", os.Getenv("COMPUTEHARBOR_API_KEY"), "Optional Bearer API key for HTTP authentication")
 	billingFee := fs.Float64("billing-fee-fraction", 0.12, "Contracted platform fee fraction (0-0.5) applied to billing summary, invoice, and cost ranking unless overridden per request")
 	orgAPIKeysSpec := fs.String("org-api-keys", os.Getenv("COMPUTEHARBOR_ORG_API_KEYS"), "Optional comma-separated org1=tok1,org2=tok2 pairs for org-scoped Bearer authentication")
+	orgFeesSpec := fs.String("org-fees", os.Getenv("COMPUTEHARBOR_ORG_FEES"), "Optional comma-separated org_id=fee pairs for per-org contracted platform fee fractions (0-0.5); overrides -billing-fee-fraction for matching orgs")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	orgAPIKeys, err := parseOrgAPIKeys(*orgAPIKeysSpec)
+	if err != nil {
+		return err
+	}
+	orgFees, err := parseOrgFees(*orgFeesSpec)
 	if err != nil {
 		return err
 	}
@@ -196,6 +225,7 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 		webhookSecret:    *webhookSecret,
 		apiKey:           *apiKey,
 		orgAPIKeys:       orgAPIKeys,
+		orgFees:          orgFees,
 		billingFee:       *billingFee,
 	})
 }
@@ -274,6 +304,9 @@ func serveListenerWithConfig(ctx context.Context, ln net.Listener, out io.Writer
 	}
 	if cfg.billingFee > 0 {
 		api.WithBillingFeeFraction(cfg.billingFee)
+	}
+	if len(cfg.orgFees) > 0 {
+		api.WithOrgFees(cfg.orgFees)
 	}
 	reaperCtx, cancelReaper := context.WithCancel(ctx)
 	defer cancelReaper()

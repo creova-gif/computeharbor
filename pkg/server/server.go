@@ -37,6 +37,7 @@ type Server struct {
 	apiKey       string
 	orgAPIKeys   map[string]string
 	billingFee   float64
+	orgFees      map[string]float64
 	webhookStats WebhookStats
 	historyStore *history.Store
 	profiles     *cost.ProfileSet
@@ -132,12 +133,36 @@ func (s *Server) WithBillingFeeFraction(fee float64) *Server {
 	return s
 }
 
+// WithOrgFees configures per-organization contracted fee fractions
+// (org_id -> fee). Org fees take precedence over the deployment-wide
+// -billing-fee-fraction; an explicit ?fee= query still wins for what-if
+// estimation. Fractions must be within (0, 0.5].
+func (s *Server) WithOrgFees(fees map[string]float64) *Server {
+	if len(fees) == 0 {
+		return s
+	}
+	copied := make(map[string]float64, len(fees))
+	for org, fee := range fees {
+		if org == "" {
+			continue
+		}
+		copied[org] = fee
+	}
+	if len(copied) > 0 {
+		s.orgFees = copied
+	}
+	return s
+}
+
 // feeOrDefault resolves the effective fee fraction for a request: an
-// explicit valid ?fee= query wins, otherwise the deployment contract fee,
-// otherwise the built-in default.
-func (s *Server) feeOrDefault(raw string) (float64, error) {
+// explicit valid ?fee= query wins, then the org's contracted fee, then
+// the deployment contract fee, then the built-in default.
+func (s *Server) feeOrDefault(orgID, raw string) (float64, error) {
 	if raw != "" {
 		return parseFloatQuery(raw, "fee", defaultBillingFeeFraction)
+	}
+	if fee, ok := s.orgFees[orgID]; ok {
+		return fee, nil
 	}
 	if s.billingFee > 0 {
 		return s.billingFee, nil
@@ -727,7 +752,7 @@ func (s *Server) handleRankCost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fee, err := s.feeOrDefault(q.Get("fee"))
+	fee, err := s.feeOrDefault("", q.Get("fee"))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

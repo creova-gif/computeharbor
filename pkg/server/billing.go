@@ -15,7 +15,7 @@ func (s *Server) handleBillingSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fee, err := s.feeOrDefault(r.URL.Query().Get("fee"))
+	fee, err := s.feeOrDefault(orgID, r.URL.Query().Get("fee"))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -43,7 +43,7 @@ func (s *Server) handleBillingInvoice(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	fee, err := s.feeOrDefault(q.Get("fee"))
+	fee, err := s.feeOrDefault(orgID, q.Get("fee"))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

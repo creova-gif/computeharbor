@@ -195,3 +195,69 @@ func TestBillingContractFeeFraction(t *testing.T) {
 		t.Fatalf("explicit fee override ignored: %+v vs %+v", overridden, summary)
 	}
 }
+
+func TestBillingOrgFeeContracts(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	for _, org := range []string{"org-partner", "org-regular"} {
+		if _, err := coord.SubmitJob("job-"+org, org, cost.GPUH100_80G, 500, 1); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := coord.AssignWorker("job-"+org, "node-1"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := coord.CommitCheckpoint("job-"+org, orchestrator.CheckpointRef{Step: 500}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Partner org has a contracted 0.05 fee; deployment default is 0.12.
+	srv := New(coord).WithBillingFeeFraction(0.12).WithOrgFees(map[string]float64{"org-partner": 0.05})
+
+	invoiceFor := func(org, query string) orchestrator.BillingInvoice {
+		req := httptest.NewRequest(http.MethodGet, "/v1/billing/invoice"+query, nil)
+		req.Header.Set("X-Org-ID", org)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 for %s%s, got %d: %s", org, query, rec.Code, rec.Body.String())
+		}
+		var inv orchestrator.BillingInvoice
+		if err := json.NewDecoder(rec.Body).Decode(&inv); err != nil {
+			t.Fatal(err)
+		}
+		return inv
+	}
+
+	partner := invoiceFor("org-partner", "")
+	if partner.FeeFraction != 0.05 {
+		t.Fatalf("expected contracted fee 0.05 for org-partner, got %v", partner.FeeFraction)
+	}
+	regular := invoiceFor("org-regular", "")
+	if regular.FeeFraction != 0.12 {
+		t.Fatalf("expected deployment fee 0.12 for org-regular, got %v", regular.FeeFraction)
+	}
+
+	// Explicit ?fee= still overrides the org contract.
+	override := invoiceFor("org-partner", "?fee=0.20")
+	if override.FeeFraction != 0.20 {
+		t.Fatalf("expected ?fee= override 0.20, got %v", override.FeeFraction)
+	}
+
+	summaryFor := func(org string) orchestrator.BillingSummary {
+		req := httptest.NewRequest(http.MethodGet, "/v1/billing/summary", nil)
+		req.Header.Set("X-Org-ID", org)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 for %s, got %d", org, rec.Code)
+		}
+		var s orchestrator.BillingSummary
+		if err := json.NewDecoder(rec.Body).Decode(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	if summaryFor("org-partner").PlatformFeeUSD >= summaryFor("org-regular").PlatformFeeUSD {
+		t.Fatal("org contract fee not applied on billing summary")
+	}
+}

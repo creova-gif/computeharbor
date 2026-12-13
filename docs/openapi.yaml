@@ -620,7 +620,7 @@ paths:
             format: double
             minimum: 0
             maximum: 0.5
-          description: Optional fee override; defaults to the deployment's -billing-fee-fraction (0.12 if unset).
+          description: Optional fee override; precedence is ?fee=, then the org's contracted fee (-org-fees), then -billing-fee-fraction (0.12 if unset).
       responses:
         "200":
           description: Invoice with per-job cost lines and aggregate summary

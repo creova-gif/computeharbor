@@ -122,6 +122,7 @@ moats:
         (observed_active_sec, measured recovery durations)
       - platform fee fraction parameter (default 0.12, capped 0.5)
       - "billing-fee-fraction serve flag: fee is a deployment contract default; ?fee= remains a per-request what-if override"
+      - "org-fees serve flag (COMPUTEHARBOR_ORG_FEES): per-org contracted fee fractions; precedence ?fee= > org contract > deployment fee > 0.12"
       - "GET /v1/billing/invoice: per-job cost lines + optional period=YYYY-MM"
       - net_savings_fraction aggregation fix (PR #93)
     status: M2
@@ -143,10 +144,13 @@ moats:
       acceptance_threshold: fee == fraction of verified net savings
       latest_verified_result: >-
         billing e2e green; sub-cent rounding bug fixed (PR #93);
-        contract-fee flag + invoice export unit/integration tested.
-    evidence: [pkg/orchestrator/billing.go, pkg/server/billing.go, pkg/server/billing_test.go]
+        contract-fee flag + invoice export + per-org fee contracts
+        unit/integration tested (PRs #110-#112).
+    evidence: [pkg/orchestrator/billing.go, pkg/server/billing.go, pkg/server/billing_test.go, pkg/server/server.go]
     risks:
       - no payment rails yet — fee is advisory until billing integration
+      - org fee contracts are a serve flag, not a registry — changes need
+        restart; fine at current customer counts (ADR-017)
       - savings estimates are catalog-priced until customer profiles exist
       - period filtering uses CreatedAt (fallback UpdatedAt for pre-field
         snapshots) — boundary months can misattribute for old jobs

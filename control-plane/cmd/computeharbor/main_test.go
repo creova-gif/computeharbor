@@ -486,3 +486,25 @@ func TestRunServeSnapshotIntervalFlag(t *testing.T) {
 		t.Fatalf("runServe returned error: %v", err)
 	}
 }
+
+func TestParseOrgFees(t *testing.T) {
+	fees, err := parseOrgFees("org-a=0.05, org-b = 0.20")
+	if err != nil {
+		t.Fatalf("parseOrgFees: %v", err)
+	}
+	if len(fees) != 2 || fees["org-a"] != 0.05 || fees["org-b"] != 0.20 {
+		t.Fatalf("unexpected fees: %+v", fees)
+	}
+
+	for _, spec := range []string{"", "   "} {
+		fees, err := parseOrgFees(spec)
+		if err != nil || fees != nil {
+			t.Fatalf("expected nil fees for %q, got %+v err=%v", spec, fees, err)
+		}
+	}
+	for _, spec := range []string{"org-a", "=0.1", "org-a=", "org-a=abc", "org-a=0", "org-a=0.51", "org-a=-0.1"} {
+		if _, err := parseOrgFees(spec); err == nil {
+			t.Fatalf("expected error for %q", spec)
+		}
+	}
+}

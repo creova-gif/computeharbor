@@ -184,6 +184,7 @@ const uiHTML = `<!DOCTYPE html>
 
   .split { display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px; margin-bottom: 20px; }
   .split-even { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .span-2 { grid-column: 1 / -1; }
 
   .panel {
     background: var(--bg-2); border: 1px solid var(--hairline);
@@ -743,6 +744,23 @@ const uiHTML = `<!DOCTYPE html>
               </div>
               <div id="rpt-demand-body" class="kv-rows" aria-live="polite"><div class="empty">Loading...</div></div>
               <div id="rpt-billing-body" class="kv-rows" aria-live="polite"><div class="empty">Loading...</div></div>
+            </section>
+
+            <section class="panel span-2" aria-labelledby="rpt-workload-heading">
+              <div class="panel-header">
+                <h2 id="rpt-workload-heading" class="panel-title">Per-workload outcomes</h2>
+                <span class="panel-meta">training vs batch_inference</span>
+              </div>
+              <div class="table-wrap">
+                <table aria-label="Per-workload outcomes">
+                  <thead><tr>
+                    <th scope="col">Workload</th><th scope="col">Jobs</th><th scope="col">Done</th>
+                    <th scope="col">Preempt/h</th><th scope="col">Avg step</th>
+                  </tr></thead>
+                  <tbody id="rpt-workload-body"><tr><td colspan="5" class="empty">Loading...</td></tr></tbody>
+                </table>
+              </div>
+              <div class="panel-foot">Step-time and recovery semantics differ by workload — compare within a row, not across the pooled averages.</div>
             </section>
           </div>
         </section>
@@ -1911,6 +1929,26 @@ const uiHTML = `<!DOCTYPE html>
           var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
         });
         poolBody.appendChild(tr);
+      });
+
+      var wlBody = document.getElementById("rpt-workload-body");
+      wlBody.textContent = "";
+      var wls = sum.workload_breakdown || {};
+      var wlNames = Object.keys(wls).sort();
+      if (wlNames.length === 0) {
+        wlBody.innerHTML = '<tr><td colspan="5" class="empty">No workload data in window.</td></tr>';
+      }
+      wlNames.forEach(function (w) {
+        var r = wls[w];
+        var tr = document.createElement("tr");
+        [w === "batch_inference" ? "Batch inference" : "Training",
+         r.jobs, r.completed,
+         r.preemption_rate_h ? r.preemption_rate_h.toFixed(2) : "0",
+         r.avg_step_time_ms ? r.avg_step_time_ms.toFixed(0) + "ms" : "—"
+        ].forEach(function (v) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        wlBody.appendChild(tr);
       });
 
       var dEl = document.getElementById("rpt-demand-body");

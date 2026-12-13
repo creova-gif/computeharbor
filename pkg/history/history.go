@@ -116,6 +116,10 @@ type Summary struct {
 	AvgRecoveryDurMs       float64               `json:"avg_recovery_dur_ms"`
 	GPUBreakdown           map[string]GPURollup  `json:"gpu_breakdown"`
 	PoolBreakdown          map[string]PoolRollup `json:"pool_breakdown"`
+	// WorkloadBreakdown splits rollups by job workload (training,
+	// batch_inference). Step-time and recovery semantics differ between
+	// workloads, so pooled averages would mislead — see ADR-015.
+	WorkloadBreakdown map[string]GPURollup `json:"workload_breakdown"`
 }
 
 // GPURollup aggregates job outcomes per GPU SKU.
@@ -482,16 +486,18 @@ func (s *Store) SummaryWindow(orgID string, since time.Time) Summary {
 		jobs = filtered
 	}
 	sum := Summary{
-		OrgID:         orgID,
-		TotalJobs:     len(jobs),
-		JobsByStatus:  make(map[string]int),
-		GPUBreakdown:  make(map[string]GPURollup),
-		PoolBreakdown: make(map[string]PoolRollup),
+		OrgID:             orgID,
+		TotalJobs:         len(jobs),
+		JobsByStatus:      make(map[string]int),
+		GPUBreakdown:      make(map[string]GPURollup),
+		PoolBreakdown:     make(map[string]PoolRollup),
+		WorkloadBreakdown: make(map[string]GPURollup),
 	}
 
 	var stepTimeSum, stepTimeN, recoverySum, recoveryN float64
 	gpuAcc := make(map[string]*bucketAcc)
 	poolAcc := make(map[string]*bucketAcc)
+	wlAcc := make(map[string]*bucketAcc)
 	for _, j := range jobs {
 		sum.JobsByStatus[j.Status]++
 		sum.TotalSteps += j.CurrentStep
@@ -502,6 +508,11 @@ func (s *Store) SummaryWindow(orgID string, since time.Time) Summary {
 		pk := poolKey(j.GPU, j.Provider, j.Region)
 		pa := poolAccFor(poolAcc, pk)
 		pa.add(j)
+		wl := j.Workload
+		if wl == "" {
+			wl = "training" // pre-workload-field history was all training
+		}
+		poolAccFor(wlAcc, wl).add(j)
 
 		if j.StepTimeMs > 0 {
 			stepTimeSum += j.StepTimeMs
@@ -527,6 +538,9 @@ func (s *Store) SummaryWindow(orgID string, since time.Time) Summary {
 			Region:    parts[2],
 			GPURollup: acc.finalize(),
 		}
+	}
+	for wl, acc := range wlAcc {
+		sum.WorkloadBreakdown[wl] = acc.finalize()
 	}
 	if recoveryN > 0 {
 		sum.AvgRecoveryDurMs = recoverySum / recoveryN

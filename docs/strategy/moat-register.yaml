@@ -213,6 +213,7 @@ moats:
     capabilities:
       - /v1/jobs/{id}/events lifecycle timeline
       - /v1/analytics/summary|forecast|profiles with windowing
+        (+ workload_breakdown split: training vs batch_inference)
       - billing ledger per org
       - GET /v1/orgs/{org}/export + computeharbor export CLI (portability)
       - console job-detail + report views

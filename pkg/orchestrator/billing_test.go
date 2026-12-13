@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/creova-gif/computeharbor/pkg/cost"
 )
@@ -195,5 +196,79 @@ func TestBillingSummarySubCentJobKeepsSavingsFraction(t *testing.T) {
 	}
 	if summary.NetSavingsFraction < 0.5 {
 		t.Fatalf("sub-cent job zeroed savings fraction: %+v", summary)
+	}
+}
+
+func TestBillingInvoiceForOrg(t *testing.T) {
+	coord := NewCoordinator()
+	now := time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC)
+	coord.WithClock(func() time.Time { return now })
+
+	// January job.
+	if _, err := coord.SubmitJob("job-jan", "org-inv", cost.GPUH100_80G, 1000, 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.AssignWorker("job-jan", "node-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.CommitCheckpoint("job-jan", CheckpointRef{Step: 1000}); err != nil {
+		t.Fatal(err)
+	}
+
+	// February job — same org, different billing period.
+	now = time.Date(2026, 2, 10, 12, 0, 0, 0, time.UTC)
+	if _, err := coord.SubmitJob("job-feb", "org-inv", cost.GPUL4, 500, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.AssignWorker("job-feb", "node-2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.CommitCheckpoint("job-feb", CheckpointRef{Step: 500}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Other org must not leak.
+	if _, err := coord.SubmitJob("job-other", "org-x", cost.GPUA10G, 100, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := coord.BillingInvoiceForOrg("org-inv", 0.12, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all.Lines) != 2 || all.Summary.TotalJobs != 2 {
+		t.Fatalf("expected 2 lines/2 jobs, got %+v", all)
+	}
+	if all.FeeFraction != 0.12 || all.GeneratedAt.IsZero() {
+		t.Fatalf("missing invoice metadata: %+v", all)
+	}
+	for _, line := range all.Lines {
+		if line.OnDemandCostUSD <= 0 || line.PlatformFeeUSD <= 0 || line.NetCustomerUSD <= 0 {
+			t.Fatalf("line missing cost breakdown: %+v", line)
+		}
+		if line.NetSavingsUSD != round4(line.OnDemandCostUSD-line.NetCustomerUSD) {
+			t.Fatalf("line savings inconsistent: %+v", line)
+		}
+	}
+
+	jan, err := coord.BillingInvoiceForOrg("org-inv", 0.12, "2026-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if jan.Summary.TotalJobs != 1 || len(jan.Lines) != 1 || jan.Lines[0].JobID != "job-jan" {
+		t.Fatalf("period filter failed: %+v", jan)
+	}
+	if !jan.Lines[0].CreatedAt.Equal(time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC)) {
+		t.Fatalf("created_at wrong: %+v", jan.Lines[0])
+	}
+
+	if _, err := coord.BillingInvoiceForOrg("org-inv", 0.12, "not-a-month"); err == nil {
+		t.Fatal("expected error for malformed period")
+	}
+	if _, err := coord.BillingInvoiceForOrg("", 0.12, ""); !errors.Is(err, ErrInvalidOrgID) {
+		t.Fatalf("expected ErrInvalidOrgID, got %v", err)
+	}
+	if _, err := coord.BillingInvoiceForOrg("org-inv", 0.9, ""); !errors.Is(err, cost.ErrInvalidFee) {
+		t.Fatalf("expected ErrInvalidFee, got %v", err)
 	}
 }

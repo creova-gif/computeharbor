@@ -89,3 +89,109 @@ func TestBillingSummaryEndpoint(t *testing.T) {
 		t.Fatalf("expected higher fee at 0.25 (%v) vs 0.12 (%v)", custom.PlatformFeeUSD, summary.PlatformFeeUSD)
 	}
 }
+
+func TestBillingInvoiceEndpoint(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	if _, err := coord.SubmitJob("job-inv", "org-inv", cost.GPUH100_80G, 800, 2); err != nil {
+		t.Fatalf("submit job-inv: %v", err)
+	}
+	if _, err := coord.AssignWorker("job-inv", "node-1"); err != nil {
+		t.Fatalf("assign job-inv: %v", err)
+	}
+	if _, err := coord.CommitCheckpoint("job-inv", orchestrator.CheckpointRef{Step: 800}); err != nil {
+		t.Fatalf("checkpoint job-inv: %v", err)
+	}
+
+	srv := New(coord)
+
+	// Missing X-Org-ID -> 403.
+	req := httptest.NewRequest(http.MethodGet, "/v1/billing/invoice", nil)
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 without X-Org-ID, got %d", rec.Code)
+	}
+
+	// Malformed period -> 400.
+	req = httptest.NewRequest(http.MethodGet, "/v1/billing/invoice?period=2026-13", nil)
+	req.Header.Set("X-Org-ID", "org-inv")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for malformed period, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Valid invoice with one billable line.
+	req = httptest.NewRequest(http.MethodGet, "/v1/billing/invoice", nil)
+	req.Header.Set("X-Org-ID", "org-inv")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var invoice orchestrator.BillingInvoice
+	if err := json.NewDecoder(rec.Body).Decode(&invoice); err != nil {
+		t.Fatalf("decode invoice: %v", err)
+	}
+	if invoice.OrgID != "org-inv" || len(invoice.Lines) != 1 || invoice.Lines[0].JobID != "job-inv" {
+		t.Fatalf("unexpected invoice: %+v", invoice)
+	}
+	if invoice.FeeFraction != 0.12 {
+		t.Fatalf("expected default fee 0.12, got %v", invoice.FeeFraction)
+	}
+}
+
+func TestBillingContractFeeFraction(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	if _, err := coord.SubmitJob("job-fee", "org-fee", cost.GPUH100_80G, 500, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.AssignWorker("job-fee", "node-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.CommitCheckpoint("job-fee", orchestrator.CheckpointRef{Step: 500}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Deployment contract fee of 0.30 (within the 0.5 cap) applies when no
+	// ?fee= override is passed.
+	srv := New(coord).WithBillingFeeFraction(0.30)
+	req := httptest.NewRequest(http.MethodGet, "/v1/billing/summary", nil)
+	req.Header.Set("X-Org-ID", "org-fee")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var summary orchestrator.BillingSummary
+	if err := json.NewDecoder(rec.Body).Decode(&summary); err != nil {
+		t.Fatal(err)
+	}
+
+	defaultSrv := New(coord)
+	req = httptest.NewRequest(http.MethodGet, "/v1/billing/summary", nil)
+	req.Header.Set("X-Org-ID", "org-fee")
+	rec = httptest.NewRecorder()
+	defaultSrv.ServeHTTP(rec, req)
+	var baseline orchestrator.BillingSummary
+	if err := json.NewDecoder(rec.Body).Decode(&baseline); err != nil {
+		t.Fatal(err)
+	}
+	if summary.PlatformFeeUSD <= baseline.PlatformFeeUSD {
+		t.Fatalf("contract fee 0.30 (%v) not above default 0.12 (%v)",
+			summary.PlatformFeeUSD, baseline.PlatformFeeUSD)
+	}
+
+	// Explicit ?fee= still wins over the contract default.
+	req = httptest.NewRequest(http.MethodGet, "/v1/billing/summary?fee=0.05", nil)
+	req.Header.Set("X-Org-ID", "org-fee")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	var overridden orchestrator.BillingSummary
+	if err := json.NewDecoder(rec.Body).Decode(&overridden); err != nil {
+		t.Fatal(err)
+	}
+	if overridden.PlatformFeeUSD >= summary.PlatformFeeUSD {
+		t.Fatalf("explicit fee override ignored: %+v vs %+v", overridden, summary)
+	}
+}

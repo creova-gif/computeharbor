@@ -6,7 +6,7 @@
 # and `evidence` whenever a benchmark, test, or deployment lands.
 
 version: 1
-updated: "2026-12-12"
+updated: "2026-12-13"
 
 moats:
   - id: MOAT-01
@@ -210,6 +210,7 @@ moats:
       - /v1/jobs/{id}/events lifecycle timeline
       - /v1/analytics/summary|forecast|profiles with windowing
       - billing ledger per org
+      - GET /v1/orgs/{org}/export + computeharbor export CLI (portability)
       - console job-detail + report views
     status: M3
     maturity_notes: >-
@@ -228,8 +229,10 @@ moats:
       baseline: stateless job API (e.g. raw k8s jobs)
       acceptance_threshold: org can answer "what did my fleet cost/lose"
         from its own history
-      latest_verified_result: report view + events endpoint live (PR #102).
-    evidence: ["PR #89", "PR #94", "PR #102"]
+      latest_verified_result: >-
+        report view + events endpoint live (PR #102); org export endpoint
+        + CLI ship single-call portability (computeharbor-export/v1).
+    evidence: ["PR #89", "PR #94", "PR #102", "PR #111"]
     risks:
       - portability cuts both ways (churn is cheap) — accept: trust > lock-in
       - per-deployment history doesn't aggregate across customers (privacy)

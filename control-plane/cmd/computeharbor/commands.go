@@ -142,3 +142,66 @@ func writeIndentedJSON(body []byte, out io.Writer) error {
 	_, err := out.Write(formatted.Bytes())
 	return err
 }
+
+func runInvoice(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("computeharbor invoice", flag.ContinueOnError)
+	baseURL := fs.String("url", defaultControlPlaneURL, "Control plane base URL")
+	orgID := fs.String("org", "", "Organization ID for X-Org-ID header (required)")
+	period := fs.String("period", "", "Optional billing period in YYYY-MM")
+	fee := fs.Float64("fee", 0, "Optional fee override (default: deployment contract fee)")
+	apiKey := fs.String("api-key", os.Getenv("COMPUTEHARBOR_API_KEY"), "Optional Bearer API key for HTTP authentication")
+	format := fs.String("format", "json", "Output format: json or table")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	org := strings.TrimSpace(*orgID)
+	if org == "" {
+		return errors.New("-org is required")
+	}
+
+	q := url.Values{}
+	if p := strings.TrimSpace(*period); p != "" {
+		q.Set("period", p)
+	}
+	if *fee > 0 {
+		q.Set("fee", strconv.FormatFloat(*fee, 'f', -1, 64))
+	}
+
+	endpoint := strings.TrimRight(*baseURL, "/") + "/v1/billing/invoice"
+	if len(q) > 0 {
+		endpoint += "?" + q.Encode()
+	}
+	return doGet(&http.Client{Timeout: 15 * time.Second}, endpoint, org, strings.TrimSpace(*apiKey), *format, renderInvoiceTable, out)
+}
+
+func runExport(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("computeharbor export", flag.ContinueOnError)
+	baseURL := fs.String("url", defaultControlPlaneURL, "Control plane base URL")
+	orgID := fs.String("org", "", "Organization ID to export (required; must match X-Org-ID)")
+	output := fs.String("o", "", "Output file path (default: stdout)")
+	apiKey := fs.String("api-key", os.Getenv("COMPUTEHARBOR_API_KEY"), "Optional Bearer API key for HTTP authentication")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	org := strings.TrimSpace(*orgID)
+	if org == "" {
+		return errors.New("-org is required")
+	}
+
+	endpoint := strings.TrimRight(*baseURL, "/") + "/v1/orgs/" + url.PathEscape(org) + "/export"
+	body, err := doRequest(&http.Client{Timeout: 30 * time.Second}, endpoint, org, strings.TrimSpace(*apiKey))
+	if err != nil {
+		return err
+	}
+
+	if path := strings.TrimSpace(*output); path != "" {
+		if err := os.WriteFile(path, append(body, '\n'), 0o600); err != nil {
+			return fmt.Errorf("write export: %w", err)
+		}
+		fmt.Fprintf(out, "exported org %q to %s\n", org, path)
+		return nil
+	}
+	return writeIndentedJSON(body, out)
+}

@@ -165,3 +165,46 @@ func renderRankTable(ranked []cost.EstimateResult, out io.Writer) error {
 	}
 	return tw.Flush()
 }
+
+// invoiceJSON mirrors pkg/orchestrator.BillingInvoice wire shape.
+type invoiceJSON struct {
+	OrgID       string      `json:"org_id"`
+	Period      string      `json:"period,omitempty"`
+	FeeFraction float64     `json:"fee_fraction"`
+	Summary     billingJSON `json:"summary"`
+	Lines       []struct {
+		JobID           string  `json:"job_id"`
+		GPU             string  `json:"gpu"`
+		Status          string  `json:"status"`
+		Workload        string  `json:"workload"`
+		Steps           int     `json:"steps"`
+		Preemptions     int     `json:"preemptions"`
+		ActiveHours     float64 `json:"active_hours"`
+		OnDemandCostUSD float64 `json:"on_demand_cost_usd"`
+		SpotCostUSD     float64 `json:"spot_cost_usd"`
+		PlatformFeeUSD  float64 `json:"platform_fee_usd"`
+		NetCustomerUSD  float64 `json:"net_customer_cost_usd"`
+		NetSavingsUSD   float64 `json:"net_savings_usd"`
+	} `json:"lines"`
+}
+
+func renderInvoiceTable(body []byte, out io.Writer) error {
+	var inv invoiceJSON
+	if err := json.Unmarshal(bytes.TrimSpace(body), &inv); err != nil {
+		return fmt.Errorf("invalid invoice response: %w", err)
+	}
+
+	tw := newTable(out)
+	fmt.Fprintln(tw, "JOB\tGPU\tSTATUS\tWORKLOAD\tSTEPS\tACTIVE_HRS\tON_DEMAND\tSPOT\tFEE\tNET\tSAVINGS")
+	for _, l := range inv.Lines {
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%.2f\t%s\t%s\t%s\t%s\t%s\n",
+			l.JobID, l.GPU, l.Status, l.Workload, l.Steps, l.ActiveHours,
+			usd2(l.OnDemandCostUSD), usd2(l.SpotCostUSD), usd2(l.PlatformFeeUSD),
+			usd2(l.NetCustomerUSD), usd2(l.NetSavingsUSD))
+	}
+	fmt.Fprintf(tw, "\nTOTALS\t\t\t\t%d\t\t%s\t%s\t%s\t%s\t%s\n",
+		inv.Summary.TotalJobs, usd2(inv.Summary.EstimatedOnDemandUSD),
+		usd2(inv.Summary.EstimatedSpotUSD), usd2(inv.Summary.PlatformFeeUSD),
+		"", usd2(inv.Summary.NetSavingsUSD))
+	return tw.Flush()
+}

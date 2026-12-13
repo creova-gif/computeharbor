@@ -640,6 +640,36 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
+  /v1/orgs/{org}/export:
+    get:
+      tags: [Billing]
+      summary: Export all of an organization's data (jobs, nodes, history) in one document
+      operationId: exportOrgData
+      parameters:
+        - name: org
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Organization to export; must match the X-Org-ID header.
+        - $ref: "#/components/parameters/OrgIDHeader"
+      responses:
+        "200":
+          description: Versioned org export document (computeharbor-export/v1)
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgExport"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
   /v1/analytics/summary:
     get:
       tags: [Analytics]
@@ -1552,6 +1582,47 @@ components:
           items:
             $ref: "#/components/schemas/InvoiceLine"
 
+    OrgExportHistory:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobRollup"
+        events:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: "#/components/schemas/JobEvent"
+          description: Per-job lifecycle event series keyed by job_id; present only when history is enabled.
+
+    OrgExport:
+      type: object
+      required: [format, org_id, exported_at, jobs, nodes]
+      properties:
+        format:
+          type: string
+          example: computeharbor-export/v1
+        org_id:
+          type: string
+        exported_at:
+          type: string
+          format: date-time
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobLease"
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/NodeView"
+        history:
+          $ref: "#/components/schemas/OrgExportHistory"
+
     RegisterNodeRequest:
       type: object
       required: [node_id, gpus]
@@ -1763,6 +1834,64 @@ components:
           type: number
           format: double
           minimum: 0
+
+    JobRollup:
+      type: object
+      description: Latest history record per job plus first/last seen timestamps (history.JobRollup).
+      required: [ts, job_id, org_id, gpu, status, target_steps, current_step, preemption_count, observed_active_sec, first_seen, last_seen]
+      properties:
+        ts:
+          type: string
+          format: date-time
+        event:
+          type: string
+        job_id:
+          type: string
+        org_id:
+          type: string
+        gpu:
+          type: string
+        provider:
+          type: string
+        region:
+          type: string
+        status:
+          type: string
+        workload:
+          type: string
+        worker_node_id:
+          type: string
+        target_steps:
+          type: integer
+        current_step:
+          type: integer
+        preemption_count:
+          type: integer
+        observed_active_sec:
+          type: number
+          format: double
+        last_recovery_dur_ms:
+          type: integer
+          format: int64
+        step_time_ms:
+          type: number
+          format: double
+        loss:
+          type: number
+          format: double
+        checkpoint_bytes:
+          type: integer
+          format: int64
+        gpu_util_pct:
+          type: number
+          format: double
+          nullable: true
+        first_seen:
+          type: string
+          format: date-time
+        last_seen:
+          type: string
+          format: date-time
 
     ForecastJob:
       type: object

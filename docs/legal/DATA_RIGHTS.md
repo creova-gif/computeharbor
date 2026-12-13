@@ -21,12 +21,16 @@ self-hosted; we never see it unless a customer explicitly sends it to us
 ## Portability & offboarding (switching-cost honesty)
 
 - History is append-only JSONL — trivially exportable.
+- `GET /v1/orgs/{org}/export` (or `computeharbor export -org <id> -o file.json`)
+  returns the complete org dataset — jobs, nodes, history rollups, and
+  per-job event series — as one versioned JSON document
+  (`computeharbor-export/v1`).
 - Checkpoints live in the org's own object store (`safetensors_uri`,
   `manifest_uri` are URIs, not our storage).
 - No proprietary data format locks a customer in: snapshots are JSON,
   events are JSONL, OpenAPI is public.
-- **Offboarding = stop the server, copy the files.** Document this in
-  docs when the first customer exists.
+- **Offboarding = call the export endpoint (or copy the files), stop the
+  server.**
 
 ## Consent & aggregation
 

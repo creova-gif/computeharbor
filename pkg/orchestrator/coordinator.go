@@ -95,6 +95,10 @@ type JobLease struct {
 	LastHeartbeatAt   time.Time
 	PreemptedAt       time.Time
 	LastRecoveryDurMs int64
+	// CreatedAt is the submission time; zero for leases restored from
+	// snapshots written before the field existed (callers fall back to
+	// UpdatedAt).
+	CreatedAt         time.Time
 	Telemetry         *JobTelemetry
 	ObservedActiveSec float64
 	// Workload is the job kind (training or batch_inference); empty in
@@ -264,6 +268,7 @@ func (c *Coordinator) SubmitJob(jobID, orgID string, gpu cost.GPUType, targetSte
 		TargetSteps:    targetSteps,
 		MaxPreemptions: maxPreemptions,
 		UpdatedAt:      c.now(),
+		CreatedAt:      c.now(),
 		Workload:       workload,
 	}
 	if len(cfg.params) > 0 {

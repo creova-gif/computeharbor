@@ -6,7 +6,7 @@
 # and `evidence` whenever a benchmark, test, or deployment lands.
 
 version: 1
-updated: "2026-12-10"
+updated: "2026-12-12"
 
 moats:
   - id: MOAT-01
@@ -52,10 +52,10 @@ moats:
       latest_verified_result: >-
         2026-12: OCI pool loses to AWS once observed profile reports
         30 preemptions/h + 300s recovery (PR #97).
-    evidence: [PR #96, PR #97, PR #98, docs/adr/013-forecast-capacity-planning.md]
+    evidence: ["PR #96", "PR #97", "PR #98", "docs/adr/013-forecast-capacity-planning.md"]
     risks:
-      - cold-start: new deployments have no history (mitigated: catalog fallback)
-      - history is per-deployment, not federated (by design; see DATA_RIGHTS)
+      - "cold-start: new deployments have no history (mitigated: catalog fallback)"
+      - "history is per-deployment, not federated (by design; see DATA_RIGHTS)"
     next_milestone: first customer deployment generating organic profiles
 
   - id: MOAT-02
@@ -94,7 +94,7 @@ moats:
     evaluation:
       methodology: alternating baseline/chaos trials, loss-curve + adapter
         SHA-256 parity, recovery latency vs 30s SLA
-      baseline: naive restart-from-scratch (implicitly: parity failures)
+      baseline: "naive restart-from-scratch (implicitly: parity failures)"
       acceptance_threshold: 100% parity, recovery << 30s SLA
       latest_verified_result: >-
         15/15 SIGTERMs recovered, 0 parity failures, median 20.9ms
@@ -121,6 +121,8 @@ moats:
       - /v1/billing/summary with measured-cost preference
         (observed_active_sec, measured recovery durations)
       - platform fee fraction parameter (default 0.12, capped 0.5)
+      - "billing-fee-fraction serve flag: fee is a deployment contract default; ?fee= remains a per-request what-if override"
+      - "GET /v1/billing/invoice: per-job cost lines + optional period=YYYY-MM"
       - net_savings_fraction aggregation fix (PR #93)
     status: M2
     maturity_notes: >-
@@ -140,13 +142,16 @@ moats:
       baseline: flat subscription pricing
       acceptance_threshold: fee == fraction of verified net savings
       latest_verified_result: >-
-        billing e2e green; sub-cent rounding bug fixed (PR #93).
-    evidence: [pkg/orchestrator/billing.go, pkg/server/billing_test.go]
+        billing e2e green; sub-cent rounding bug fixed (PR #93);
+        contract-fee flag + invoice export unit/integration tested.
+    evidence: [pkg/orchestrator/billing.go, pkg/server/billing.go, pkg/server/billing_test.go]
     risks:
       - no payment rails yet — fee is advisory until billing integration
       - savings estimates are catalog-priced until customer profiles exist
-    next_milestone: invoice/checkout path or concierge manual invoicing
-      for first design partners
+      - period filtering uses CreatedAt (fallback UpdatedAt for pre-field
+        snapshots) — boundary months can misattribute for old jobs
+    next_milestone: payment collection (Stripe or concierge manual invoicing
+      against /v1/billing/invoice) for first design partners
 
   - id: MOAT-04
     name: Fleet registry + cost-aware scheduling
@@ -185,7 +190,7 @@ moats:
       latest_verified_result: >-
         2026-12: auto-assign picks OCI ($1.30 eff.) over AWS ($1.48);
         observed preemption profile flips back to AWS (PR #97).
-    evidence: [PR #90, PR #97, PR #99, docs/adr/011, docs/adr/014]
+    evidence: ["PR #90", "PR #97", "PR #99", "docs/adr/011", "docs/adr/014"]
     risks:
       - single-node verification only; real multi-pool fleet unproven
       - catalog prices go stale (profiles mitigate only where history exists)
@@ -224,7 +229,7 @@ moats:
       acceptance_threshold: org can answer "what did my fleet cost/lose"
         from its own history
       latest_verified_result: report view + events endpoint live (PR #102).
-    evidence: [PR #89, PR #94, PR #102]
+    evidence: ["PR #89", "PR #94", "PR #102"]
     risks:
       - portability cuts both ways (churn is cheap) — accept: trust > lock-in
       - per-deployment history doesn't aggregate across customers (privacy)
@@ -263,7 +268,7 @@ moats:
       baseline: competitor marketing claims (unverifiable)
       acceptance_threshold: third party can reproduce parity result
       latest_verified_result: 15 SIGTERMs, 0 failures, 20.9ms median (committed).
-    evidence: [docs/benchmark_results.json, site/, PR #101]
+    evidence: [docs/benchmark_results.json, site/, "PR #101"]
     risks:
       - numbers are dev-machine LoRA runs, not cloud-GPU production runs
       - open-core boundary not yet formalized (see IP_AND_LICENSING.md)

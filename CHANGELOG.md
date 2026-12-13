@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Billing Contract Fee & Invoice Export (`pkg/orchestrator`, `pkg/server`, `control-plane`):** `serve -billing-fee-fraction` sets the deployment's contracted platform fee (default 0.12, capped 0.5) applied to `/v1/billing/summary`, `/v1/billing/invoice`, and `/v1/cost/rank` when no `?fee=` override is passed. New `GET /v1/billing/invoice` returns an invoice-ready document — aggregate `BillingSummary` plus one cost line per job (GPU, status, workload, active hours, on-demand/spot/fee/net amounts) — with optional `?period=YYYY-MM` filtering by submission month. `JobLease` gains `CreatedAt` (snapshot-compatible; old leases fall back to `UpdatedAt`) and job API responses expose `created_at` (ADR-016).
+
 ## [0.2.7] - 2026-12-03
 
 ### Added

@@ -27,15 +27,21 @@ the intended packaging so engineering can build toward it.
 
 - `/v1/billing/summary` returns `platform_fee_usd`, `net_savings_usd`,
   `net_savings_fraction`, `jobs_with_telemetry`, `observed_active_sec`.
-- Per-job billing attribution exists in history records; an invoice
-  export is a reporting feature away, not a new subsystem.
+- Per-job billing attribution exists in history records.
+- `GET /v1/billing/invoice` exports an invoice-ready document: aggregate
+  summary plus one cost line per job, optionally filtered by `period=YYYY-MM`.
+- The fee fraction is a deployment contract: `serve -billing-fee-fraction`
+  sets the default applied to billing summary, invoice, and cost ranking;
+  `?fee=` remains a per-request override for what-if analysis.
 
 ## What's missing for commercialization
 
 1. **Invoice/checkout path** — Stripe or manual invoicing for first
-   customers (concierge: manual is fine for <5 customers).
-2. **Plan/entitlement field** — fee fraction is a query param; needs to
-   be an org-level contract setting.
+   customers (concierge: manual is fine for <5 customers). The invoice
+   export now provides the line-item document a manual invoice needs.
+2. ~~**Plan/entitlement field**~~ — done: `-billing-fee-fraction` is the
+   org/deployment contract setting (per-request `?fee=` still allowed for
+   estimation). Per-org contracts need an org registry first.
 3. **Trial/onboarding** — `make demo` + docs get a prospect running in
    ~30 min; formalize as the trial.
 4. **Cancellation/offboarding** — history JSONL is portable by design;

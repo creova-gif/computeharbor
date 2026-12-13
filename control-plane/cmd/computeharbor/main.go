@@ -125,6 +125,7 @@ type serveConfig struct {
 	webhookSecret    string
 	apiKey           string
 	orgAPIKeys       map[string]string
+	billingFee       float64
 }
 
 func parseOrgAPIKeys(spec string) (map[string]string, error) {
@@ -163,6 +164,7 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 	webhookURL := fs.String("webhook-url", "", "Optional HTTP endpoint to receive signed lifecycle webhook events")
 	webhookSecret := fs.String("webhook-secret", "", "HMAC-SHA256 secret used to sign webhook payloads")
 	apiKey := fs.String("api-key", os.Getenv("COMPUTEHARBOR_API_KEY"), "Optional Bearer API key for HTTP authentication")
+	billingFee := fs.Float64("billing-fee-fraction", 0.12, "Contracted platform fee fraction (0-0.5) applied to billing summary, invoice, and cost ranking unless overridden per request")
 	orgAPIKeysSpec := fs.String("org-api-keys", os.Getenv("COMPUTEHARBOR_ORG_API_KEYS"), "Optional comma-separated org1=tok1,org2=tok2 pairs for org-scoped Bearer authentication")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -190,6 +192,7 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 		webhookSecret:    *webhookSecret,
 		apiKey:           *apiKey,
 		orgAPIKeys:       orgAPIKeys,
+		billingFee:       *billingFee,
 	})
 }
 
@@ -264,6 +267,9 @@ func serveListenerWithConfig(ctx context.Context, ln net.Listener, out io.Writer
 	}
 	if len(cfg.orgAPIKeys) > 0 {
 		api.WithOrgAPIKeys(cfg.orgAPIKeys)
+	}
+	if cfg.billingFee > 0 {
+		api.WithBillingFeeFraction(cfg.billingFee)
 	}
 	reaperCtx, cancelReaper := context.WithCancel(ctx)
 	defer cancelReaper()

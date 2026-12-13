@@ -36,6 +36,7 @@ type Server struct {
 	limiter      *OrgRateLimiter
 	apiKey       string
 	orgAPIKeys   map[string]string
+	billingFee   float64
 	webhookStats WebhookStats
 	historyStore *history.Store
 	profiles     *cost.ProfileSet
@@ -118,6 +119,30 @@ func (s *Server) WithOrgAPIKeys(keys map[string]string) *Server {
 	}
 	s.orgAPIKeys = copied
 	return s
+}
+
+// WithBillingFeeFraction sets the deployment's contracted platform fee
+// fraction (0–0.5). It is the default for billing and cost-ranking
+// endpoints when the request does not pass an explicit ?fee= override.
+// A non-positive value leaves the built-in default (0.12) in place.
+func (s *Server) WithBillingFeeFraction(fee float64) *Server {
+	if fee > 0 {
+		s.billingFee = fee
+	}
+	return s
+}
+
+// feeOrDefault resolves the effective fee fraction for a request: an
+// explicit valid ?fee= query wins, otherwise the deployment contract fee,
+// otherwise the built-in default.
+func (s *Server) feeOrDefault(raw string) (float64, error) {
+	if raw != "" {
+		return parseFloatQuery(raw, "fee", defaultBillingFeeFraction)
+	}
+	if s.billingFee > 0 {
+		return s.billingFee, nil
+	}
+	return defaultBillingFeeFraction, nil
 }
 
 // WithWebhookStats configures webhook delivery metrics reporting on the Server.
@@ -299,6 +324,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /v1/fleet/rank", s.handleRankFleet)
 	s.mux.HandleFunc("POST /v1/schedule", s.handleSchedule)
 	s.mux.HandleFunc("GET /v1/billing/summary", s.handleBillingSummary)
+	s.mux.HandleFunc("GET /v1/billing/invoice", s.handleBillingInvoice)
 	s.mux.HandleFunc("GET /v1/analytics/summary", s.handleAnalyticsSummary)
 	s.mux.HandleFunc("GET /v1/analytics/forecast", s.handleAnalyticsForecast)
 	s.mux.HandleFunc("GET /v1/analytics/profiles", s.handleAnalyticsProfiles)
@@ -343,6 +369,7 @@ type jobLeaseResponse struct {
 	MaxPreemptions    int                         `json:"max_preemptions"`
 	LatestCheckpoint  *orchestrator.CheckpointRef `json:"latest_checkpoint,omitempty"`
 	UpdatedAt         time.Time                   `json:"updated_at"`
+	CreatedAt         time.Time                   `json:"created_at"`
 	LastHeartbeatAt   *time.Time                  `json:"last_heartbeat_at,omitempty"`
 	PreemptedAt       *time.Time                  `json:"preempted_at,omitempty"`
 	LastRecoveryDurMs int64                       `json:"last_recovery_dur_ms,omitempty"`
@@ -374,10 +401,14 @@ func toJobLeaseResponse(lease orchestrator.JobLease) jobLeaseResponse {
 		MaxPreemptions:    lease.MaxPreemptions,
 		LatestCheckpoint:  lease.LatestCheckpoint,
 		UpdatedAt:         lease.UpdatedAt,
+		CreatedAt:         lease.CreatedAt,
 		LastRecoveryDurMs: lease.LastRecoveryDurMs,
 		Telemetry:         lease.Telemetry,
 		ObservedActiveSec: lease.ObservedTrainingSeconds(),
 		Workload:          lease.Workload,
+	}
+	if resp.CreatedAt.IsZero() {
+		resp.CreatedAt = lease.UpdatedAt
 	}
 	if len(lease.Params) > 0 {
 		resp.Params = append(json.RawMessage(nil), lease.Params...)
@@ -695,7 +726,7 @@ func (s *Server) handleRankCost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fee, err := parseFloatQuery(q.Get("fee"), "fee", 0.12)
+	fee, err := s.feeOrDefault(q.Get("fee"))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

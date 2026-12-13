@@ -598,6 +598,47 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/billing/invoice:
+    get:
+      tags: [Billing]
+      summary: Get an invoice-ready per-job cost breakdown for an organization
+      operationId: getBillingInvoice
+      parameters:
+        - $ref: "#/components/parameters/OrgIDHeader"
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}$'
+          description: Optional billing period in YYYY-MM; filters jobs by submission month.
+        - name: fee
+          in: query
+          required: false
+          schema:
+            type: number
+            format: double
+            minimum: 0
+            maximum: 0.5
+          description: Optional fee override; defaults to the deployment's -billing-fee-fraction (0.12 if unset).
+      responses:
+        "200":
+          description: Invoice with per-job cost lines and aggregate summary
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingInvoice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /v1/analytics/summary:
     get:
@@ -1127,6 +1168,10 @@ components:
         updated_at:
           type: string
           format: date-time
+        created_at:
+          type: string
+          format: date-time
+          description: Job submission time; falls back to updated_at for leases persisted before the field existed.
         last_heartbeat_at:
           type: string
           format: date-time
@@ -1418,6 +1463,94 @@ components:
           format: double
           minimum: 0
           description: Total worker-measured active training seconds for the org.
+
+    InvoiceLine:
+      type: object
+      required:
+        - job_id
+        - gpu
+        - status
+        - workload
+        - created_at
+        - steps
+        - preemptions
+        - active_hours
+        - on_demand_cost_usd
+        - spot_cost_usd
+        - platform_fee_usd
+        - net_customer_cost_usd
+        - net_savings_usd
+      properties:
+        job_id:
+          type: string
+        gpu:
+          type: string
+        status:
+          type: string
+        workload:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        steps:
+          type: integer
+          minimum: 0
+        preemptions:
+          type: integer
+          minimum: 0
+        active_hours:
+          type: number
+          format: double
+          minimum: 0
+        on_demand_cost_usd:
+          type: number
+          format: double
+          minimum: 0
+        spot_cost_usd:
+          type: number
+          format: double
+          minimum: 0
+        platform_fee_usd:
+          type: number
+          format: double
+          minimum: 0
+        net_customer_cost_usd:
+          type: number
+          format: double
+          minimum: 0
+        net_savings_usd:
+          type: number
+          format: double
+
+    BillingInvoice:
+      type: object
+      required:
+        - org_id
+        - fee_fraction
+        - generated_at
+        - summary
+        - lines
+      properties:
+        org_id:
+          type: string
+        period:
+          type: string
+          pattern: '^\d{4}-\d{2}$'
+          description: Billing period the invoice covers; absent means all time.
+        fee_fraction:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 0.5
+        generated_at:
+          type: string
+          format: date-time
+        summary:
+          $ref: "#/components/schemas/BillingSummary"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceLine"
 
     RegisterNodeRequest:
       type: object

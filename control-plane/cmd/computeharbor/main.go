@@ -44,6 +44,10 @@ func run(args []string, out io.Writer) error {
 			return runSavings(args[1:], out)
 		case "billing":
 			return runBilling(args[1:], out)
+		case "invoice":
+			return runInvoice(args[1:], out)
+		case "export":
+			return runExport(args[1:], out)
 		}
 	}
 

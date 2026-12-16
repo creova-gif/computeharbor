@@ -84,6 +84,7 @@ moats:
       - worker/src/computeharbor_worker/preemption.py
       - worker/src/computeharbor_worker/batch_inference.py
       - tests/chaos/test_sigterm_preemption.py
+      - tests/chaos/test_batch_inference_preemption.py
       - worker/src/computeharbor_worker/benchmark.py
     datasets: [benchmark_results.json]
     ip_implications: >-
@@ -103,7 +104,8 @@ moats:
     risks:
       - Apple-Silicon/dev-machine numbers != production GPU numbers (disclose)
       - parity proven for LoRA adapter path; batch_inference cursor proven
-        separately, not in same trial
+        separately via OS-level SIGTERM resume trial (byte-identical
+        output.jsonl, exact index dedup) — still dev-machine numbers
     next_milestone: run chaos trial on a real cloud GPU spot instance
 
   - id: MOAT-03
@@ -212,7 +214,8 @@ moats:
       with a cold store.
     capabilities:
       - /v1/jobs/{id}/events lifecycle timeline
-      - /v1/analytics/summary|forecast|profiles with windowing
+      - >-
+        /v1/analytics/summary|forecast|profiles with windowing
         (+ workload_breakdown split: training vs batch_inference)
       - billing ledger per org
       - GET /v1/orgs/{org}/export + computeharbor export CLI (portability)

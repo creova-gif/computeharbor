@@ -26,11 +26,12 @@ the list, sends, and calls are human work (`docs/discovery/`).
    in <30 min, formalized.
 
 ### P2 — Moat compounding (needs customers first)
-6. **R4 batch-inference chaos trial** — preemption-during-inference
-   dedup semantics (ADR-015 flagged this gap).
+6. ~~**R4 batch-inference chaos trial**~~ — done: OS-level SIGTERM resume
+   trial asserts byte-identical output + exact index dedup
+   (`tests/chaos/test_batch_inference_preemption.py`).
 7. **ETA calibration (R1)** — predicted vs actual on real runs.
-8. **Per-workload analytics split** — training vs batch_inference step
-   semantics differ; add workload dimension to summary rollups.
+8. ~~**Per-workload analytics split**~~ — done: `workload_breakdown` in
+   `/v1/analytics/summary` + report panel (#113).
 
 ### P3 — Scale (only with demand)
 9. Multi-tenant managed hosting (if managed tier sells)

@@ -42,7 +42,7 @@ const uiHTML = `<!DOCTYPE html>
   * { box-sizing: border-box; }
   .skip-link {
     position: absolute; left: -9999px; top: 0; z-index: 100;
-    background: var(--patina); color: #0E1A16; padding: 8px 14px;
+    background: var(--patina-bright); color: #0E1A16; padding: 8px 14px;
     border-radius: 6px; font-size: 0.875rem; font-weight: 600; text-decoration: none;
   }
   .skip-link:focus { position: fixed; left: 16px; top: 16px; }
@@ -134,12 +134,12 @@ const uiHTML = `<!DOCTYPE html>
   }
   input::placeholder { color: var(--text-low); }
   button.btn {
-    background: var(--patina); color: #0E1A16; border: none;
+    background: var(--patina-bright); color: #0E1A16; border: none;
     border-radius: 6px; padding: 8px 14px; font-size: 0.78rem;
     font-weight: 600; font-family: var(--font-mono); letter-spacing: 0.04em;
     cursor: pointer; text-transform: uppercase;
   }
-  button.btn:hover { background: var(--patina-bright); }
+  button.btn:hover { background: #8FD9C8; }
   button.btn.ghost {
     background: transparent; color: var(--text-mid);
     border: 1px solid var(--hairline);
@@ -195,17 +195,17 @@ const uiHTML = `<!DOCTYPE html>
     gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--hairline);
   }
   .panel-title { font-size: 13px; font-weight: 600; margin: 0; color: var(--text-hi); }
-  .panel-meta { font-size: 10px; color: var(--text-low); font-family: var(--font-mono); }
+  .panel-meta { font-size: 11px; color: var(--text-low); font-family: var(--font-mono); }
   .panel-foot {
     border-top: 1px solid var(--hairline); padding: 10px 18px;
-    font-size: 11px; color: var(--text-low);
+    font-size: 12px; color: var(--text-low);
   }
 
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th, td { padding: 10px 18px; text-align: left; border-bottom: 1px solid var(--hairline-soft); white-space: nowrap; }
   th {
-    color: var(--text-low); font-weight: 500; font-size: 10px;
+    color: var(--text-low); font-weight: 500; font-size: 11px;
     font-family: var(--font-mono); letter-spacing: 0.08em;
     text-transform: uppercase; background: rgba(19,25,23,0.5);
   }
@@ -220,7 +220,7 @@ const uiHTML = `<!DOCTYPE html>
 
   .status-pill {
     display: inline-block; padding: 3px 8px; border-radius: 3px;
-    font-size: 10.5px; font-weight: 600; font-family: var(--font-mono);
+    font-size: 11px; font-weight: 600; font-family: var(--font-mono);
     letter-spacing: 0.02em; background: rgba(242,238,227,0.06); color: var(--text-mid);
   }
   .status-running, .status-completed, .pill-ok { background: rgba(46,125,107,0.22); color: var(--patina-bright); }
@@ -231,7 +231,7 @@ const uiHTML = `<!DOCTYPE html>
   .kv-rows { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; }
   .kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .kv-row .k { font-family: var(--font-mono); font-size: 11px; color: var(--text-mid); }
-  .kv-row .v { font-family: var(--font-mono); font-size: 10px; }
+  .kv-row .v { font-family: var(--font-mono); font-size: 11px; }
   .v.ok { color: var(--patina-bright); }
   .v.warn { color: var(--ochre); }
   .v.err { color: #E08A72; }
@@ -244,7 +244,7 @@ const uiHTML = `<!DOCTYPE html>
   .bar.b3xx { background: var(--slate); }
   .bar.b4xx { background: var(--ochre); }
   .bar.b5xx { background: var(--rust); }
-  .bar-legend { display: flex; gap: 14px; flex-wrap: wrap; padding: 0 18px 12px; font-family: var(--font-mono); font-size: 10px; color: var(--text-low); }
+  .bar-legend { display: flex; gap: 14px; flex-wrap: wrap; padding: 0 18px 12px; font-family: var(--font-mono); font-size: 11px; color: var(--text-low); }
   .bar-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 
   .ledger { border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; }
@@ -264,14 +264,14 @@ const uiHTML = `<!DOCTYPE html>
   }
   .place-card.top { border-color: var(--patina); background: rgba(46,125,107,0.10); }
   .place-card .p-name { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--text-hi); }
-  .place-card .p-sub { font-family: var(--font-body); font-size: 11px; color: var(--text-low); margin-top: 2px; }
+  .place-card .p-sub { font-family: var(--font-body); font-size: 12px; color: var(--text-low); margin-top: 2px; }
   .place-card .p-price { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--text-hi); white-space: nowrap; }
   .place-card.top .p-price { color: var(--patina-bright); font-weight: 600; }
 
   .note-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
   .note-card { background: var(--bg-2); border: 1px solid var(--hairline); border-radius: 8px; padding: 14px 16px; }
   .note-card h3 { font-size: 12px; font-weight: 600; color: var(--text-hi); margin: 0 0 6px; }
-  .note-card p { font-size: 11.5px; color: var(--text-mid); margin: 0; line-height: 1.5; }
+  .note-card p { font-size: 12px; color: var(--text-mid); margin: 0; line-height: 1.5; }
 
   pre.metrics {
     margin: 0; padding: 16px 18px; background: rgba(19,25,23,0.6);
@@ -310,7 +310,7 @@ const uiHTML = `<!DOCTYPE html>
   .tl-node.warn::after { background: var(--ochre); }
   .tl-node.bad::before { background: var(--rust); }
   .tl-node.bad::after { background: var(--rust); }
-  .tl-node .t { font-family: var(--font-mono); font-size: 10px; color: var(--text-low); margin-top: 8px; }
+  .tl-node .t { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); margin-top: 8px; }
   .tl-node .d { font-family: var(--font-mono); font-size: 11px; color: var(--text-mid); margin-top: 2px; }
 
   /* Report */
@@ -348,7 +348,7 @@ const uiHTML = `<!DOCTYPE html>
   .modal .sub { font-size: 12px; color: var(--text-low); margin-bottom: 18px; }
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .form-grid .full { grid-column: 1 / -1; }
-  .form-grid label { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; color: var(--text-low); text-transform: uppercase; margin-bottom: 5px; }
+  .form-grid label { display: block; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--text-low); text-transform: uppercase; margin-bottom: 5px; }
   .form-grid input, .form-grid select { width: 100%; min-width: 0; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
   .form-msg { font-size: 12px; font-family: var(--font-mono); margin-top: 10px; min-height: 16px; }
@@ -356,14 +356,14 @@ const uiHTML = `<!DOCTYPE html>
   .form-msg.ok { color: var(--patina-bright); }
   .wl-badge {
     display: inline-block; margin-left: 8px; padding: 1px 7px;
-    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.06em;
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em;
     color: var(--ochre); border: 1px solid rgba(192,138,40,0.4); border-radius: 8px;
     vertical-align: 1px; text-transform: uppercase;
   }
 
   .footer {
     margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--hairline);
-    color: var(--text-low); font-size: 11px; display: flex; flex-wrap: wrap;
+    color: var(--text-low); font-size: 12px; display: flex; flex-wrap: wrap;
     justify-content: space-between; gap: 8px; font-family: var(--font-mono);
   }
 
@@ -651,11 +651,11 @@ const uiHTML = `<!DOCTYPE html>
               <h2 id="tenant-heading" class="panel-title">Tenant boundaries</h2>
             </div>
             <div class="kv-rows">
-              <div class="kv-row"><span class="k body" style="font-size:11.5px;">· Jobs scoped to organization on every coordinator op (X-Org-ID)</span></div>
-              <div class="kv-row"><span class="k body" style="font-size:11.5px;">· Org-scoped Bearer tokens map token → org server-side</span></div>
-              <div class="kv-row"><span class="k body" style="font-size:11.5px;">· Per-org token-bucket rate limiting at the API layer</span></div>
-              <div class="kv-row"><span class="k body" style="font-size:11.5px;">· Graceful worker drain before lease revocation</span></div>
-              <div class="kv-row"><span class="k" style="color:var(--text-low);font-size:11.5px;">No SOC2/ISO claims — controls as implemented in code only.</span></div>
+              <div class="kv-row"><span class="k body" style="font-size:12px;">· Jobs scoped to organization on every coordinator op (X-Org-ID)</span></div>
+              <div class="kv-row"><span class="k body" style="font-size:12px;">· Org-scoped Bearer tokens map token → org server-side</span></div>
+              <div class="kv-row"><span class="k body" style="font-size:12px;">· Per-org token-bucket rate limiting at the API layer</span></div>
+              <div class="kv-row"><span class="k body" style="font-size:12px;">· Graceful worker drain before lease revocation</span></div>
+              <div class="kv-row"><span class="k" style="color:var(--text-low);font-size:12px;">No SOC2/ISO claims — controls as implemented in code only.</span></div>
             </div>
           </section>
         </section>

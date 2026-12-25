@@ -16,6 +16,7 @@
     --ink: #1C2624; --ink-muted: #5A6663; --ink-faint: #5A6663;
     --patina: #2E7D6B; --patina-deep: #1F5A4C; --copper: #B26A3B;
     --ochre: #C08A28; --rust: #B0492F; --slate: #4E7183;
+    --patina-text: #4AAB8F; --copper-text: #D08A54; --rust-text: #E07A5E; --slate-text: #6E93A8;
     --text-hi: #F2EEE3; --text-mid: #A8B4AE; --text-low: #8A9A93;
     --font-display: "Space Grotesk", system-ui, sans-serif;
     --font-body: "Inter", system-ui, sans-serif;
@@ -40,21 +41,21 @@
   nav .links { display: flex; align-items: center; gap: 32px; }
   nav .links a { font-size: 14px; color: var(--text-mid); text-decoration: none; }
   nav .links a:hover { color: var(--text-hi); }
-  nav .links a.active { color: var(--patina); font-weight: 600; }
-  .btn-bone { display: inline-block; background: var(--bone); color: var(--basalt); font-size: 14px; font-weight: 600; padding: 10px 20px; text-decoration: none; }
-  .btn-bone:hover { background: var(--fog); }
+  nav .links a.active { color: var(--patina-text); font-weight: 600; }
+  .links .btn-bone { display: inline-block; background: var(--bone); color: var(--basalt); font-size: 14px; font-weight: 600; padding: 10px 20px; text-decoration: none; }
+  .links .btn-bone:hover { background: var(--fog); color: var(--basalt); }
 
   /* Docs layout */
   .docs-shell { display: flex; border-bottom: 1px solid var(--fog-dark); }
   .side { width: 240px; flex-shrink: 0; border-right: 1px solid var(--fog-dark); padding: 20px 0; display: flex; flex-direction: column; }
-  .side .grp { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; color: var(--text-low); padding: 0 20px 10px; text-transform: uppercase; }
+  .side .grp { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1.5px; color: var(--text-low); padding: 0 20px 10px; text-transform: uppercase; }
   .side a { display: block; font-size: 12.5px; color: var(--text-mid); text-decoration: none; padding: 6px 20px; border-left: 3px solid transparent; }
   .side a:hover { color: var(--text-hi); }
   .side a.active { background: var(--basalt); color: var(--text-hi); font-weight: 600; border-left-color: var(--patina); }
-  .side .sep { border-top: 1px solid var(--fog-dark); margin: 8px 20px; padding-top: 12px; }
+  .side .sep { border-top: 1px solid var(--fog-dark); margin: 8px 0; padding-top: 12px; }
 
   .content { flex: 1; padding: 32px 40px 48px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-  .crumb { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); letter-spacing: 1px; }
+  .crumb { font-family: var(--font-mono); font-size: 12px; color: var(--text-low); }
   .pagehead h1 { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 30px; color: var(--text-hi); }
   .pagehead .desc { font-size: 13px; color: var(--text-mid); margin-top: 4px; }
 
@@ -64,32 +65,31 @@
   /* Command block with copy affordance */
   .cmdbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--basalt-2); border: 1px solid var(--fog-dark); border-radius: 6px; padding: 14px 16px; }
   .cmdbar .cmd { font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--text-hi); overflow-x: auto; white-space: nowrap; }
-  .copy { flex-shrink: 0; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-mid); background: transparent; border: 1px solid var(--slate); border-radius: 4px; padding: 3px 8px; cursor: pointer; min-height: 24px; }
+  .copy { flex-shrink: 0; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-mid); background: transparent; border: 1px solid var(--slate); border-radius: 4px; padding: 3px 8px; cursor: pointer; min-height: 24px; }
   .copy:hover { color: var(--text-hi); border-color: var(--text-mid); }
   .copy:focus-visible { outline: 2px solid var(--patina); outline-offset: 2px; }
-  .copy.copied { color: var(--patina); border-color: var(--patina); }
+  .copy.copied { color: var(--patina-text); border-color: var(--patina-text); }
 
   .codeblock { background: var(--basalt-2); border: 1px solid var(--fog-dark); padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; }
   .codeblock .c { font-family: var(--font-mono); font-size: 12.5px; line-height: 20px; color: var(--text-hi); white-space: pre-wrap; overflow-wrap: anywhere; }
   .codeblock .c.dim { color: var(--text-low); }
-  .codeblock .c.ok { color: var(--patina); }
+  .codeblock .c.ok { color: var(--patina-text); }
 
   /* Flag tables */
   .flags { display: flex; flex-direction: column; border-top: 1px solid var(--fog-dark); }
   .flagrow { display: flex; align-items: baseline; gap: 0; padding: 10px 0; border-bottom: 1px solid var(--fog-dark); flex-wrap: wrap; }
   .flagrow .f { flex: 0 0 220px; font-family: var(--font-mono); font-size: 12px; color: var(--text-hi); }
-  .flagrow .d { flex: 0 0 120px; font-family: var(--font-mono); font-size: 11px; color: var(--text-mid); }
+  .flagrow .d { flex: 0 0 120px; font-family: var(--font-mono); font-size: 12px; color: var(--text-mid); }
   .flagrow .desc { flex: 1; min-width: 200px; font-size: 12.5px; color: var(--text-mid); }
   .flagrow.head { padding: 8px 0; }
-  .flagrow.head .f, .flagrow.head .d, .flagrow.head .desc { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); letter-spacing: 1px; text-transform: uppercase; }
+  .flagrow.head .f, .flagrow.head .d, .flagrow.head .desc { font-family: var(--font-mono); font-size: 12px; color: var(--text-low); letter-spacing: 1px; text-transform: uppercase; }
   .flagrow.head .desc { font-family: var(--font-mono); }
 
-  .note { border: 1px solid var(--fog-dark); border-left: 3px solid var(--ochre); border-radius: 4px; background: var(--basalt-2); padding: 12px 16px; font-size: 12px; line-height: 16px; color: var(--text-mid); }
+  .note { border: 1px solid var(--fog-dark); background: var(--basalt-2); padding: 12px 16px; font-size: 12px; line-height: 1.55; color: var(--text-mid); }
   .note strong { color: var(--text-hi); }
   .note code, .cmd-desc code, .lede code { font-family: var(--font-mono); font-size: 0.92em; color: var(--text-hi); }
 
   .sec-gap { margin-top: 16px; padding-top: 24px; border-top: 1px solid var(--fog-dark); display: flex; flex-direction: column; gap: 12px; }
-  .kicker { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--copper); text-transform: uppercase; }
 
   footer { padding: 32px 64px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--text-low); }
   footer a { color: var(--text-mid); text-decoration: none; }
@@ -171,7 +171,6 @@
     </div>
 
     <div class="sec-gap">
-      <div class="kicker">Subcommand · serve</div>
       <h2 class="cmd-title" id="serve">computeharbor serve</h2>
       <p class="cmd-desc">Starts the HTTP control plane: job leases, heartbeats, checkpoint commits, scheduling, billing summaries, Prometheus <code>/metrics</code>, the <code>/ui</code> console, signed lifecycle webhooks, and a stale-lease reaper.</p>
       <div class="cmdbar">
@@ -199,7 +198,6 @@
     </div>
 
     <div class="sec-gap">
-      <div class="kicker">Subcommand · status</div>
       <h2 class="cmd-title">computeharbor status</h2>
       <p class="cmd-desc">Queries <code>GET /v1/jobs</code> (or a single job) and prints the JSON lease state. Requires <code>-org</code>.</p>
       <div class="cmdbar">
@@ -218,7 +216,6 @@
     </div>
 
     <div class="sec-gap">
-      <div class="kicker">Subcommand · savings</div>
       <h2 class="cmd-title">computeharbor savings</h2>
       <p class="cmd-desc">Ranks multi-region spot fleet placements via <code>GET /v1/fleet/rank</code>. No org header needed.</p>
       <div class="cmdbar">
@@ -239,7 +236,6 @@
     </div>
 
     <div class="sec-gap">
-      <div class="kicker">Subcommand · billing</div>
       <h2 class="cmd-title">computeharbor billing</h2>
       <p class="cmd-desc">Prints the org-scoped billing summary from <code>GET /v1/billing/summary</code>. Requires <code>-org</code>.</p>
       <div class="cmdbar">
@@ -258,7 +254,6 @@
     </div>
 
     <div class="sec-gap" id="worker">
-      <div class="kicker">Python entrypoints · pip install computeharbor-worker</div>
       <h2 class="cmd-title">computeharbor-worker</h2>
       <p class="cmd-desc">Worker daemon (<code>computeharbor_worker.daemon</code>): assigns a lease, streams heartbeats, runs LoRA training with SIGTERM checkpoint interception, and commits checkpoints back to the control plane.</p>
       <div class="codeblock" role="group" aria-label="computeharbor-worker example">
@@ -341,7 +336,7 @@
       </div>
     </div>
 
-    <p class="cmd-desc" style="margin-top:4px;">Full request/response schemas live in the <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/openapi.yaml" style="color:var(--patina);">OpenAPI spec</a>. Flags marked <code>required</code> are enforced by the CLI at parse time.</p>
+    <p class="cmd-desc" style="margin-top:4px;">Full request/response schemas live in the <a href="https://github.com/creova-gif/computeharbor/blob/main/docs/openapi.yaml" style="color:var(--patina-text);">OpenAPI spec</a>. Flags marked <code>required</code> are enforced by the CLI at parse time.</p>
   </main>
 </div>
 

@@ -73,10 +73,15 @@ Requires: Go toolchain, `.venv` with the worker package importable
   `measured` → `historical`). Final run: training medAPE 63–68%,
   batch-inference medAPE 3–16%; all biases negative
   (under-estimate).
-- **Upper-bound coverage is the weak point:** `eta_sec_upper` covered
-  actual remaining time only 44–74% of samples (target ~95%) — the
-  bound doesn't model regime flips or preemption gap time. Documented
-  as a known Lab limitation, not hidden.
+- **Upper bound is a calibrated multiplier, not a distribution bound.**
+  The old sqrt-scaled step-time bound covered only 44–74% of samples —
+  remaining time is dominated by regime shifts (BLAS warmup, scheduler
+  noise, preemption gap) that step-time dispersion cannot model.
+  Offline evaluation over two captured trace sets picked fixed
+  per-workload multipliers: `eta_sec_upper = eta_sec × 8` (training)
+  / `× 2` (batch_inference). Verified live: coverage 0.97–1.00 across
+  all five jobs in the final `results.json` (was 0.44–0.74). Lab-
+  calibrated; expected to tighten on steadier pilot hardware.
 - **Harness found a real bug:** preempted batch-inference jobs wedged
   in CHECKPOINTING (missing cursor commit after `notify_sigterm`);
   fixed in `worker/src/computeharbor_worker/daemon.py`.

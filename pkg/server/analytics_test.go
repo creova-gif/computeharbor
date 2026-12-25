@@ -561,14 +561,14 @@ func TestAnalyticsForecastStepAutocorr(t *testing.T) {
 	if fj.StepAutocorr == nil || *fj.StepAutocorr <= 0 {
 		t.Fatalf("expected positive step_autocorr, got %+v", fj)
 	}
-	if fj.EtaSecUpper == nil || *fj.EtaSecUpper <= *fj.EtaSec {
-		t.Fatalf("expected eta_sec_upper > eta_sec, got %+v", fj)
+	// Calibrated bound (EXP-003): training jobs get eta_sec_upper =
+	// eta_sec * 8 — regime shifts dominate over step-time dispersion,
+	// so the multiplier replaces the old sqrt-scaled statistical bound.
+	if fj.EtaSec == nil || fj.EtaSecUpper == nil {
+		t.Fatalf("expected eta_sec and eta_sec_upper, got %+v", fj)
 	}
-	// sqrt-scaled bound: remaining=50, mean~1225ms, std~141ms, rho~0.9 ->
-	// upper ~ 50*1.225 + 1.645*0.141*sqrt(50*19) ~= 61.3 + 22.6 = ~84s,
-	// far below the old O(n) bound of ~50*(1.225+1.645*0.141) ~= 98.8s.
-	if *fj.EtaSecUpper > 95 {
-		t.Fatalf("expected tightened sqrt-scaled upper bound, got %v", *fj.EtaSecUpper)
+	if math.Abs(*fj.EtaSecUpper-*fj.EtaSec*8.0) > 0.01 {
+		t.Fatalf("expected upper = 8x eta, got upper=%v eta=%v", *fj.EtaSecUpper, *fj.EtaSec)
 	}
 }
 
@@ -737,6 +737,54 @@ func TestAnalyticsForecastRate(t *testing.T) {
 	}
 	if fj.EtaSec == nil || math.Abs(*fj.EtaSec-3.0) > 0.001 {
 		t.Fatalf("expected ETA 3.0s (500 steps * 6ms), got %+v", fj.EtaSec)
+	}
+}
+
+// TestAnalyticsForecastUpperBatchInference verifies the calibrated
+// upper bound uses the tighter batch_inference factor (eta*2 vs the
+// training default eta*8) — inference record times are far more
+// stationary (EXP-003 calibration).
+func TestAnalyticsForecastUpperBatchInference(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	srv := New(coord)
+
+	post := func(path, body string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Org-ID", "org-a")
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code >= 300 {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+	post("/v1/jobs", `{"job_id":"job-i1","org_id":"org-a","gpu":"nvidia-h100-80gb","target_steps":1000,"workload":"batch_inference","max_preemptions":1}`)
+	post("/v1/nodes", `{"node_id":"node-i1","org_id":"org-a","gpus":[{"gpu":"nvidia-h100-80gb","count":1}]}`)
+	post("/v1/jobs/job-i1/assign", `{"worker_node_id":"node-i1"}`)
+	post("/v1/jobs/job-i1/heartbeat",
+		`{"worker_node_id":"node-i1","telemetry":{"step":500,"step_time_ms":100,"train_elapsed_sec":50}}`)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/analytics/forecast", nil)
+	req.Header.Set("X-Org-ID", "org-a")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("forecast: %d %s", rec.Code, rec.Body.String())
+	}
+	var v forecastView
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("decode forecast: %v", err)
+	}
+	if len(v.Jobs) != 1 {
+		t.Fatalf("expected 1 job, got %+v", v.Jobs)
+	}
+	fj := v.Jobs[0]
+	if fj.EtaSec == nil || fj.EtaSecUpper == nil {
+		t.Fatalf("expected eta_sec and eta_sec_upper, got %+v", fj)
+	}
+	if math.Abs(*fj.EtaSecUpper-*fj.EtaSec*2.0) > 0.01 {
+		t.Fatalf("expected upper = 2x eta for batch_inference, got upper=%v eta=%v", *fj.EtaSecUpper, *fj.EtaSec)
 	}
 }
 

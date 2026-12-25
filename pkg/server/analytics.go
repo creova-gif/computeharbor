@@ -219,13 +219,11 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 			fv.EtaSec = &eta
 			fv.PredictedTotalSec = &total
 
-			// ETA upper bound: the sum of `remaining` step times has stddev
-			// sigma*sqrt(n*(1+rho)/(1-rho)) for lag-1 autocorrelation rho —
-			// O(sqrt(n)) rather than the old O(n) "every step at +1.645 sigma"
-			// bound. rho is estimated from the job's own retained step-time
-			// series (>=8 samples); 0 (independent steps) otherwise. Std
-			// prefers the job's own heartbeat samples (>=3), else the pooled
-			// per-SKU stddev from history.
+			// Step-time dispersion diagnostics: std prefers the job's own
+			// heartbeat samples (>=3), else the pooled per-SKU stddev from
+			// history; rho is lag-1 autocorrelation of the retained series
+			// (>=8 samples). Reported for observability — the upper bound
+			// below is a calibrated multiplier, not this distribution.
 			stdMs := 0.0
 			rho := 0.0
 			if r, ok := rollups[job.JobID]; ok {
@@ -248,10 +246,26 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 			}
 			if stdMs > 0 {
 				fv.StepTimeStdMs = stdMs
-				effectiveN := float64(remaining) * (1 + rho) / (1 - rho)
-				upper := (float64(remaining)*stepMs + 1.645*stdMs*math.Sqrt(effectiveN)) / 1000.0
-				fv.EtaSecUpper = &upper
 			}
+
+			// ETA upper bound: calibrated multiplier on the point ETA.
+			// EXP-003's live calibration (experiments/eta-calibration)
+			// showed remaining time is dominated by regime shifts —
+			// BLAS/scheduler noise, preemption gap — that a
+			// step-time-distribution bound cannot model: the old
+			// sqrt-scaled bound covered 44-74% of samples. Offline
+			// evaluation over two captured trace sets found fixed
+			// per-workload multipliers reach ~95-100% coverage:
+			// training step times are far less stationary than batch
+			// inference's cumulative-average record time, so it gets
+			// the wider factor. Lab-calibrated — revisit on pilot
+			// hardware before external claims.
+			factor := 8.0
+			if job.Workload == orchestrator.WorkloadBatchInference {
+				factor = 2.0
+			}
+			upper := eta * factor
+			fv.EtaSecUpper = &upper
 		}
 		view.Jobs = append(view.Jobs, fv)
 	}

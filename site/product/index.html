@@ -12,17 +12,16 @@
 <link rel="stylesheet" href="product.css">
 <style>
   .hero { padding: 56px 40px 8px; max-width: 860px; }
-  .hero .kicker { font-family: var(--ch-font-mono); font-size: 12px; letter-spacing: 2px; color: var(--ch-patina); text-transform: uppercase; }
   .hero h1 { font-family: var(--ch-font-display); font-size: 40px; font-weight: 700; letter-spacing: -1px; line-height: 48px; margin-top: 12px; }
   .hero p { color: var(--ch-text-mid); font-size: 15px; margin-top: 14px; max-width: 640px; }
   .surface-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; padding: 24px 40px 48px; }
   .surface-card { background: var(--ch-basalt-2); border: 1px solid var(--ch-fog-dark); padding: 24px; display: flex; flex-direction: column; gap: 10px; text-decoration: none; }
   .surface-card:hover { border-color: var(--ch-patina); }
-  .surface-card .no { font-family: var(--ch-font-mono); font-size: 10px; letter-spacing: 2px; color: var(--ch-copper); }
+  .surface-card .no { font-family: var(--ch-font-mono); font-size: 11px; letter-spacing: 2px; color: var(--ch-copper-text); }
   .surface-card h2 { font-family: var(--ch-font-display); font-size: 18px; font-weight: 600; color: var(--ch-text-hi); }
   .surface-card p { font-size: 13px; color: var(--ch-text-mid); line-height: 1.55; flex: 1; }
-  .surface-card .src { font-family: var(--ch-font-mono); font-size: 10px; color: var(--ch-text-low); }
-  .surface-card .src code { color: var(--ch-patina); }
+  .surface-card .src { font-family: var(--ch-font-mono); font-size: 11px; color: var(--ch-text-low); }
+  .surface-card .src code { color: var(--ch-patina-text); }
 </style>
 </head>
 <body>
@@ -41,7 +40,6 @@
 
 <main class="p-main" style="flex:1">
   <div class="hero">
-    <div class="kicker">Product surfaces</div>
     <h1>Interface concepts, bound to the real API.</h1>
     <p>Static recreations of the ComputeHarbor console surfaces designed in the brand identity system. Field names match <code class="mono">pkg/server</code>, <code class="mono">pkg/orchestrator</code> and <code class="mono">docs/openapi.yaml</code>; all job data is illustrative unless noted.</p>
   </div>

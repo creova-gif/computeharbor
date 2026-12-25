@@ -12,16 +12,15 @@
 <link rel="stylesheet" href="product.css">
 <style>
   .page-intro { padding: 48px 56px 0; max-width: 900px; }
-  .page-intro .kicker { font-family: var(--ch-font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--ch-text-faint); text-transform: uppercase; }
   .page-intro h1 { font-family: var(--ch-font-display); font-size: 30px; font-weight: 600; color: var(--ch-text-hi); margin: 10px 0 8px; }
   .page-intro p { font-size: 13px; color: var(--ch-text-mid); }
   .terms { display: flex; gap: 24px; padding: 32px 56px; flex-wrap: wrap; }
   .terms .term { flex: 1; min-width: 340px; }
   .rules { display: flex; gap: 16px; padding: 0 56px 56px; flex-wrap: wrap; }
   .rule-card { background: var(--ch-basalt-2); border: 1px solid var(--ch-fog-dark); border-radius: 6px; padding: 14px 16px; flex: 1; min-width: 200px; }
-  .rule-card h3 { font-size: 12px; font-weight: 600; color: var(--ch-text-hi); font-family: var(--ch-font-body); }
-  .rule-card p { font-size: 11.5px; color: var(--ch-text-mid); margin-top: 6px; line-height: 1.5; }
-  .rule-card code { font-family: var(--ch-font-mono); font-size: 11px; color: var(--ch-patina); }
+  .rule-card h2 { font-size: 13px; font-weight: 600; color: var(--ch-text-hi); font-family: var(--ch-font-body); }
+  .rule-card p { font-size: 12.5px; color: var(--ch-text-mid); margin-top: 6px; line-height: 1.55; }
+  .rule-card code { font-family: var(--ch-font-mono); font-size: 12px; color: var(--ch-patina-text); }
 </style>
 </head>
 <body>
@@ -38,7 +37,6 @@
 </header>
 
 <div class="page-intro">
-  <div class="kicker">Section 09 · Developer Experience</div>
   <h1>CLI &amp; terminal branding</h1>
   <p>Real binaries: <code class="mono">computeharbor</code> (Go control plane: serve · status · savings · billing), <code class="mono">computeharbor-worker</code>, <code class="mono">computeharbor-supervisor</code>, <code class="mono">computeharbor-batch</code> (Python console scripts). Pass <code class="mono">-format table</code> to any command for aligned terminal output; default remains indented JSON for scripting.</p>
 </div>
@@ -86,20 +84,20 @@
 
 <div class="rules">
   <div class="rule-card">
-    <h3>Human output</h3>
+    <h2>Human output</h2>
     <p>Aligned tables, state colours (patina = running, ochre = checkpointing, slate = migrating, rust = failure), timestamps muted.</p>
   </div>
   <div class="rule-card">
-    <h3>Machine output</h3>
+    <h2>Machine output</h2>
     <p><code>--json</code> / <code>--manifest-out</code> stay pure JSON — no colour, no decoration, pipe-safe.</p>
   </div>
   <div class="rule-card">
-    <h3>Fallbacks</h3>
+    <h2>Fallbacks</h2>
     <p>Monochrome and reduced-colour terminals degrade to labels only; states never rely on colour alone.</p>
   </div>
   <div class="rule-card">
-    <h3>Prompt glyph</h3>
-    <p><code style="color:var(--ch-patina)">$</code> <span style="color:var(--ch-text-mid)">— patina prompt marker doubles as terminal-compatible brand mark</span></p>
+    <h2>Prompt glyph</h2>
+    <p><code style="color:var(--ch-patina-text)">$</code> <span style="color:var(--ch-text-mid)">— patina prompt marker doubles as terminal-compatible brand mark</span></p>
   </div>
 </div>
 

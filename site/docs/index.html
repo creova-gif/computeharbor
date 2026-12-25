@@ -16,6 +16,7 @@
     --ink: #1C2624; --ink-muted: #5A6663; --ink-faint: #5A6663;
     --patina: #2E7D6B; --patina-deep: #1F5A4C; --copper: #B26A3B;
     --ochre: #C08A28; --rust: #B0492F; --slate: #4E7183;
+    --patina-text: #4AAB8F; --copper-text: #D08A54; --rust-text: #E07A5E; --slate-text: #6E93A8;
     --text-hi: #F2EEE3; --text-mid: #A8B4AE; --text-low: #8A9A93;
     --font-display: "Space Grotesk", system-ui, sans-serif;
     --font-body: "Inter", system-ui, sans-serif;
@@ -40,9 +41,9 @@
   nav .links { display: flex; align-items: center; gap: 32px; }
   nav .links a { font-size: 14px; color: var(--text-mid); text-decoration: none; }
   nav .links a:hover { color: var(--text-hi); }
-  nav .links a.active { color: var(--patina); font-weight: 600; }
-  .btn-bone { display: inline-block; background: var(--bone); color: var(--basalt); font-size: 14px; font-weight: 600; padding: 10px 20px; text-decoration: none; }
-  .btn-bone:hover { background: var(--fog); }
+  nav .links a.active { color: var(--patina-text); font-weight: 600; }
+  .links .btn-bone { display: inline-block; background: var(--bone); color: var(--basalt); font-size: 14px; font-weight: 600; padding: 10px 20px; text-decoration: none; }
+  .links .btn-bone:hover { background: var(--fog); color: var(--basalt); }
 
   /* Docs layout: left sidebar / content / right rail */
   .docs-shell { display: flex; border-bottom: 1px solid var(--fog-dark); min-height: 640px; }
@@ -51,39 +52,38 @@
   .side .grp:first-child { margin-top: 0; }
   .side a, .side span.plain { display: block; font-size: 14px; color: var(--text-mid); text-decoration: none; padding: 5px 12px; border-left: 3px solid transparent; margin-left: -15px; }
   .side a:hover { color: var(--text-hi); }
-  .side a.active { color: var(--text-hi); font-weight: 600; border-left-color: var(--patina); padding-left: 9px; }
+  .side a.active { color: var(--text-hi); font-weight: 600; border-left-color: var(--patina); padding-left: 12px; }
   .side span.plain { color: var(--text-low); }
 
   .content { flex: 1; padding: 44px 56px; display: flex; flex-direction: column; gap: 20px; max-width: 760px; }
-  .kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 2px; color: var(--copper); text-transform: uppercase; }
   .content h1 { font-family: var(--font-display); font-size: 38px; font-weight: 700; letter-spacing: -1px; line-height: 46px; }
   .lede { font-size: 15px; line-height: 160%; color: var(--text-mid); max-width: 640px; }
-  .crumb { font-family: var(--font-mono); font-size: 11px; color: var(--text-low); letter-spacing: 1px; text-transform: uppercase; }
+  .crumb { font-family: var(--font-mono); font-size: 12px; color: var(--text-low); letter-spacing: 0.06em; text-transform: uppercase; }
 
   .codeblock { background: var(--basalt-2); border: 1px solid var(--fog-dark); padding: 24px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
   .codeblock .c { font-family: var(--font-mono); font-size: 13px; line-height: 20px; color: var(--text-hi); white-space: pre-wrap; overflow-wrap: anywhere; }
   .codeblock .c.dim { color: var(--text-low); }
-  .codeblock .c.ok { color: var(--patina); }
+  .codeblock .c.ok { color: var(--patina-text); }
 
   .statrow { display: flex; border: 1px solid var(--fog-dark); margin-top: 8px; }
   .statcell { flex: 1; padding: 14px 18px; }
   .statcell + .statcell { border-left: 1px solid var(--fog-dark); }
-  .statcell .lbl { font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; color: var(--copper); text-transform: uppercase; }
+  .statcell .lbl { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--copper-text); text-transform: uppercase; }
   .statcell .num { font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 32px; color: var(--text-hi); }
 
   .cards { display: flex; gap: 24px; margin-top: 8px; flex-wrap: wrap; }
   .card { flex: 1; min-width: 220px; background: var(--basalt-2); padding: 24px; display: flex; flex-direction: column; gap: 10px; text-decoration: none; }
   .card:hover { border-color: var(--text-low); }
   .card .tag { font-family: var(--font-mono); font-size: 12px; }
-  .card .tag.rust { color: var(--rust); }
+  .card .tag.rust { color: var(--rust-text); }
   .card .tag.ochre { color: var(--ochre); }
-  .card .tag.patina { color: var(--patina); }
-  .card .tag.slate { color: var(--slate); }
+  .card .tag.patina { color: var(--patina-text); }
+  .card .tag.slate { color: var(--slate-text); }
   .card h3 { font-family: var(--font-display); font-size: 18px; font-weight: 600; color: var(--text-hi); }
   .card p { font-size: 13px; line-height: 1.55; color: var(--text-mid); }
-  .card .go { font-family: var(--font-mono); font-size: 12px; color: var(--patina); margin-top: auto; }
+  .card .go { font-family: var(--font-mono); font-size: 12px; color: var(--patina-text); margin-top: auto; }
 
-  .note { border: 1px solid var(--fog-dark); border-left: 3px solid var(--ochre); background: var(--basalt-2); border-radius: 4px; padding: 12px 16px; font-size: 12.5px; line-height: 16px; color: var(--text-mid); }
+  .note { border: 1px solid var(--fog-dark); background: var(--basalt-2); padding: 12px 16px; font-size: 12.5px; line-height: 1.55; color: var(--text-mid); }
   .note strong { color: var(--text-hi); }
   .note code { font-family: var(--font-mono); font-size: 11px; color: var(--text-hi); }
 
@@ -91,7 +91,7 @@
   .rail .lbl { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--text-low); text-transform: uppercase; margin-bottom: 4px; }
   .rail a { font-size: 13px; color: var(--text-mid); text-decoration: none; }
   .rail a:hover { color: var(--text-hi); }
-  .rail a.active { color: var(--patina); }
+  .rail a.active { color: var(--patina-text); }
 
   footer { padding: 32px 64px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--text-low); }
   footer a { color: var(--text-mid); text-decoration: none; }
@@ -151,7 +151,6 @@
 
   <main class="content">
     <div class="crumb">docs / quickstart</div>
-    <div class="kicker">Getting started · 01</div>
     <h1>Quickstart</h1>
     <p class="lede">Three installs get you a running control plane and a checkpoint-safe worker. Everything below is copy-pasteable against the released <code>v0.2.7</code> artifacts.</p>
 

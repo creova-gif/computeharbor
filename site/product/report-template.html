@@ -13,9 +13,12 @@
   :root {
     --bone: #F2EEE3; --surface: #FBFAF5; --basalt: #131917; --basalt-2: #1C2623;
     --fog: #DDD9CB; --fog-dark: #2C3833;
-    --ink: #1C2624; --ink-muted: #5A6663;
+    --ink: #1C2624; --ink-muted: #4F5C58;
     --patina: #2E7D6B; --patina-deep: #1F5A4C; --copper: #B26A3B;
     --ochre: #C08A28; --rust: #B0492F; --slate: #4E7183;
+    /* Text-safe variants: accents adjusted to >=4.5:1 on bone/paper and on ink. */
+    --patina-ink: #1F5A4C; --copper-ink: #96522A;
+    --patina-bright: #4AAB8F; --copper-bright: #D08A54;
     --font-display: "Space Grotesk", system-ui, sans-serif;
     --font-body: "Inter", system-ui, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -37,14 +40,14 @@
   .rpt-brand .mark .wake b:nth-child(2) { width: 4px; background: var(--copper); }
   .rpt-brand .name { font-family: var(--font-display); font-size: 20px; font-weight: 700; }
   .rpt-meta { font-family: var(--font-mono); font-size: 12px; text-align: right; color: var(--ink-muted); line-height: 1.5; }
-  .rpt-meta .accent { color: var(--copper); letter-spacing: 2px; }
+  .rpt-meta .accent { color: var(--copper-ink); letter-spacing: 2px; }
 
   .kpis { display: flex; border: 1px solid var(--ink); margin-bottom: 32px; }
   .kpi { flex: 1; padding: 22px; }
   .kpi + .kpi { border-left: 1px solid var(--ink); }
-  .kpi .lbl { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; color: var(--ink-muted); }
+  .kpi .lbl { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; color: var(--ink-muted); }
   .kpi .num { font-family: var(--font-display); font-size: 34px; font-weight: 700; line-height: 42px; color: var(--ink); margin-top: 2px; }
-  .kpi .num.copper { color: var(--copper); }
+  .kpi .num.copper { color: var(--copper-ink); }
 
   .rpt-table { border: 1px solid var(--ink); margin-bottom: 28px; }
   .rpt-thead { display: flex; background: var(--ink); padding: 12px 20px; color: var(--bone); font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; }
@@ -59,14 +62,14 @@
 
   .chart { margin-bottom: 12px; }
   .chart-cap { display: flex; justify-content: space-between; margin-bottom: 12px; }
-  .chart-cap .l { font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); }
-  .chart-cap .r { font-family: var(--font-mono); font-size: 10px; color: var(--copper); }
+  .chart-cap .l { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
+  .chart-cap .r { font-family: var(--font-mono); font-size: 12px; color: var(--copper-ink); }
   .bars { display: flex; align-items: flex-end; gap: 10px; height: 110px; }
   .bars .pair { display: flex; gap: 3px; align-items: flex-end; flex: 1; }
   .bars .pair i { width: 26px; display: block; }
   .bars .pair i.od { background: var(--fog); }
   .bars .pair i.spot { background: var(--patina); }
-  .legend { display: flex; gap: 18px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); }
+  .legend { display: flex; gap: 18px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); }
   .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
 
   .estimate { border: 1px solid var(--ink); margin: 28px 0; }
@@ -75,12 +78,12 @@
   .est-row .k { color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; }
   .est-row .v { font-family: var(--font-mono); font-size: 14px; color: var(--ink); }
   .est-row.total { background: var(--ink); }
-  .est-row.total .k { color: var(--patina); }
-  .est-row.total .v { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--copper); }
+  .est-row.total .k { color: var(--patina-bright); }
+  .est-row.total .v { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--copper-bright); }
 
-  .rpt-foot { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--ink); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); line-height: 1.7; }
+  .rpt-foot { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--ink); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); line-height: 1.7; }
   .back { display: inline-block; margin-bottom: 20px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); text-decoration: none; }
-  .back:hover { color: var(--copper); }
+  .back:hover { color: var(--copper-ink); }
 
   @media (max-width: 820px) {
     body { padding: 16px; }

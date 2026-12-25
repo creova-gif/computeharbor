@@ -3,6 +3,8 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -567,6 +569,174 @@ func TestAnalyticsForecastStepAutocorr(t *testing.T) {
 	// far below the old O(n) bound of ~50*(1.225+1.645*0.141) ~= 98.8s.
 	if *fj.EtaSecUpper > 95 {
 		t.Fatalf("expected tightened sqrt-scaled upper bound, got %v", *fj.EtaSecUpper)
+	}
+}
+
+// TestAnalyticsForecastStepTimeSmoothing verifies that once a job has >=8
+// retained step-time samples, the forecast ETA uses the median of the
+// series ("smoothed") rather than a single instantaneous telemetry sample
+// that can spike on GC/scheduling noise (EXP-003 calibration finding).
+func TestAnalyticsForecastStepTimeSmoothing(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	srv := New(coord)
+
+	histPath := filepath.Join(t.TempDir(), "history.jsonl")
+	store, err := history.Open(histPath)
+	if err != nil {
+		t.Fatalf("open history: %v", err)
+	}
+	srv.WithHistory(store)
+
+	post := func(path, body string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Org-ID", "org-a")
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code >= 300 {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+	post("/v1/jobs", `{"job_id":"job-s1","org_id":"org-a","gpu":"nvidia-h100-80gb","target_steps":100,"max_preemptions":2}`)
+	post("/v1/nodes", `{"node_id":"node-s1","org_id":"org-a","gpus":[{"gpu":"nvidia-h100-80gb","count":1}]}`)
+	post("/v1/jobs/job-s1/assign", `{"worker_node_id":"node-s1"}`)
+	post("/v1/jobs/job-s1/heartbeat",
+		`{"worker_node_id":"node-s1","telemetry":{"step":19,"step_time_ms":5000,"train_elapsed_sec":2}}`)
+	if err := store.Close(); err != nil {
+		t.Fatalf("close history: %v", err)
+	}
+
+	// Live heartbeat records are throttled to heartbeatMinInterval, so append
+	// the step-time series directly and reopen (same pattern as the autocorr
+	// test). Eight steady samples plus one extreme spike.
+	steady := []float64{100, 102, 99, 101, 100, 103, 98, 101}
+	f, err := os.OpenFile(histPath, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatalf("open history for append: %v", err)
+	}
+	for _, ms := range append(steady, 5000) {
+		rec := history.Record{
+			TS:          time.Now().UTC(),
+			JobID:       "job-s1",
+			OrgID:       "org-a",
+			GPU:         "nvidia-h100-80gb",
+			Status:      "RUNNING",
+			TargetSteps: 100,
+			CurrentStep: 19,
+			StepTimeMs:  ms,
+		}
+		data, err := json.Marshal(rec)
+		if err != nil {
+			t.Fatalf("marshal record: %v", err)
+		}
+		if _, err := f.Write(append(data, '\n')); err != nil {
+			t.Fatalf("write record: %v", err)
+		}
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close history file: %v", err)
+	}
+
+	store2, err := history.Open(histPath)
+	if err != nil {
+		t.Fatalf("reopen history: %v", err)
+	}
+	defer store2.Close()
+	srv.WithHistory(store2)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/analytics/forecast", nil)
+	req.Header.Set("X-Org-ID", "org-a")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("forecast: %d %s", rec.Code, rec.Body.String())
+	}
+	var v forecastView
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("decode forecast: %v", err)
+	}
+	if len(v.Jobs) != 1 {
+		t.Fatalf("expected 1 job, got %+v", v.Jobs)
+	}
+	fj := v.Jobs[0]
+	// Series = 8 steady + spike + heartbeat-recorded samples. Median must be
+	// ~100ms, not the spiked 5000ms instantaneous value.
+	if fj.StepTimeSource != "smoothed" {
+		t.Fatalf("expected smoothed step time source, got %+v", fj)
+	}
+	if fj.StepTimeMs > 110 {
+		t.Fatalf("expected median ~100ms step time, got %v", fj.StepTimeMs)
+	}
+	if fj.EtaSec == nil {
+		t.Fatalf("expected ETA, got %+v", fj)
+	}
+	wantEta := float64(fj.RemainingSteps) * fj.StepTimeMs / 1000.0
+	if math.Abs(*fj.EtaSec-wantEta) > 0.001 {
+		t.Fatalf("ETA %v does not match remaining*step_time %v", *fj.EtaSec, wantEta)
+	}
+}
+
+// TestAnalyticsForecastRate verifies that once a job has enough observed
+// active time and progress, the forecast ETA uses the cumulative observed
+// wall-clock rate (active seconds / steps done) rather than a single
+// instantaneous step_time_ms sample — the estimator EXP-003's offline
+// evaluation showed is most robust to non-stationary dev-machine step times
+// ("rate").
+func TestAnalyticsForecastRate(t *testing.T) {
+	coord := orchestrator.NewCoordinator()
+	srv := New(coord)
+
+	post := func(path, body string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Org-ID", "org-a")
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code >= 300 {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+	post("/v1/jobs", `{"job_id":"job-m1","org_id":"org-a","gpu":"nvidia-h100-80gb","target_steps":1000,"max_preemptions":2}`)
+	post("/v1/nodes", `{"node_id":"node-m1","org_id":"org-a","gpus":[{"gpu":"nvidia-h100-80gb","count":1}]}`)
+	post("/v1/jobs/job-m1/assign", `{"worker_node_id":"node-m1"}`)
+
+	// Five heartbeats, 100 steps per 0.5s -> cumulative observed rate
+	// 3.0s/500 steps = 6ms/step. step_time_ms=999 is a decoy: the rate
+	// estimator must win over the instantaneous sample.
+	for i, step := range []int{100, 200, 300, 400, 500} {
+		elapsed := 1.0 + float64(i)*0.5
+		body := fmt.Sprintf(
+			`{"worker_node_id":"node-m1","telemetry":{"step":%d,"step_time_ms":999,"train_elapsed_sec":%f}}`,
+			step, elapsed,
+		)
+		post("/v1/jobs/job-m1/heartbeat", body)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/analytics/forecast", nil)
+	req.Header.Set("X-Org-ID", "org-a")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("forecast: %d %s", rec.Code, rec.Body.String())
+	}
+	var v forecastView
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("decode forecast: %v", err)
+	}
+	if len(v.Jobs) != 1 {
+		t.Fatalf("expected 1 job, got %+v", v.Jobs)
+	}
+	fj := v.Jobs[0]
+	if fj.StepTimeSource != "rate" {
+		t.Fatalf("expected rate step time source, got %+v", fj)
+	}
+	if math.Abs(fj.StepTimeMs-6.0) > 0.001 {
+		t.Fatalf("expected 6ms cumulative rate step time, got %v", fj.StepTimeMs)
+	}
+	if fj.EtaSec == nil || math.Abs(*fj.EtaSec-3.0) > 0.001 {
+		t.Fatalf("expected ETA 3.0s (500 steps * 6ms), got %+v", fj.EtaSec)
 	}
 }
 

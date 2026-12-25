@@ -177,15 +177,41 @@ func (s *Server) handleAnalyticsForecast(w http.ResponseWriter, r *http.Request)
 		}
 
 		stepMs := 0.0
-		if job.Telemetry != nil && job.Telemetry.StepTimeMs > 0 {
-			stepMs = job.Telemetry.StepTimeMs
-			fv.StepTimeSource = "measured"
-		} else if g, ok := gpuStats[fv.GPU]; ok && g.AvgStepTimeMs > 0 {
-			stepMs = g.AvgStepTimeMs
-			fv.StepTimeSource = "historical"
+		source := ""
+		// Preferred estimator: cumulative observed rate = active seconds /
+		// steps done. Offline evaluation over live heartbeat captures
+		// (EXP-003) showed it beats marginal/windowed rates: dev-machine
+		// step times are non-stationary (BLAS warmup, scheduler noise),
+		// so short-window rates swing 10-100x while the cumulative average
+		// stays within ~0.7 median APE. It also includes per-step overhead
+		// that last-step telemetry misses and is resume-safe (prior
+		// attempts fold into ObservedActiveSec at reassignment).
+		if observed := job.ObservedTrainingSeconds(); observed >= 0.2 && progress >= 50 {
+			stepMs = observed * 1000.0 / float64(progress)
+			source = "rate"
+		}
+		// Fallback: median of the job's retained per-heartbeat step-time
+		// samples — robust to single-sample spikes once >=8 exist.
+		if stepMs == 0 {
+			if r, ok := rollups[job.JobID]; ok && len(r.StepSeries) >= 8 {
+				if med := medianStepSeries(r.StepSeries); med > 0 {
+					stepMs = med
+					source = "smoothed"
+				}
+			}
+		}
+		if stepMs == 0 {
+			if job.Telemetry != nil && job.Telemetry.StepTimeMs > 0 {
+				stepMs = job.Telemetry.StepTimeMs
+				source = "measured"
+			} else if g, ok := gpuStats[fv.GPU]; ok && g.AvgStepTimeMs > 0 {
+				stepMs = g.AvgStepTimeMs
+				source = "historical"
+			}
 		}
 		if stepMs > 0 {
 			fv.StepTimeMs = stepMs
+			fv.StepTimeSource = source
 		}
 		if job.Status != orchestrator.StatusQueued && stepMs > 0 && remaining > 0 {
 			eta := float64(remaining) * stepMs / 1000.0
@@ -318,6 +344,22 @@ func (s *Server) handleAnalyticsProfiles(w http.ResponseWriter, r *http.Request)
 // clamped to [-0.95, 0.95] so the ETA bound's (1+rho)/(1-rho) variance
 // inflation factor stays finite. Returns 0 for degenerate (zero-variance)
 // series.
+// medianStepSeries returns the median of a step-time sample series. The
+// input is copied before sorting so the retained ring is not mutated.
+func medianStepSeries(series []float64) float64 {
+	if len(series) == 0 {
+		return 0
+	}
+	sorted := make([]float64, len(series))
+	copy(sorted, series)
+	sort.Float64s(sorted)
+	n := len(sorted)
+	if n%2 == 1 {
+		return sorted[n/2]
+	}
+	return (sorted[n/2-1] + sorted[n/2]) / 2
+}
+
 func lag1Autocorr(series []float64) float64 {
 	n := len(series)
 	if n < 3 {

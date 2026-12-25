@@ -239,8 +239,10 @@ moats:
         from its own history
       latest_verified_result: >-
         report view + events endpoint live (PR #102); org export endpoint
-        + CLI ship single-call portability (computeharbor-export/v1).
-    evidence: ["PR #89", "PR #94", "PR #102", "PR #111"]
+        + CLI ship single-call portability (computeharbor-export/v1);
+        forecast ETAs calibrated against live runs via
+        experiments/eta-calibration (Lab class, EXP-003).
+    evidence: ["PR #89", "PR #94", "PR #102", "PR #111", "PR #115"]
     risks:
       - portability cuts both ways (churn is cheap) — accept: trust > lock-in
       - per-deployment history doesn't aggregate across customers (privacy)

@@ -53,12 +53,19 @@ are recorded too (directive §6).
   cumulative observed rate stays stable. (3) Shipped: cumulative
   observed wall-clock rate — `ObservedTrainingSeconds() / progress`,
   folded across preemption attempts (`step_time_source: "rate"`,
-  `TestAnalyticsForecastRate`). Final Lab run
+  `TestAnalyticsForecastRate`). Lab runs
   (`experiments/eta-calibration/results.json`): training medAPE
-  63–68%, inference medAPE 3–16%; all biases negative
-  (under-estimate). `eta_sec_upper` coverage 0.44–0.74 — below the
-  0.95 target; the bound does not model regime flips or preemption
-  gap time.
+  28–95% across runs (machine-contention dependent), inference
+  medAPE 2–25%.
+- **Upper bound (fixed):** the sqrt-scaled step-time-distribution
+  bound covered only 44–74% of samples — remaining time is dominated
+  by regime shifts (BLAS warmup, scheduler noise, preemption gap)
+  that step-time dispersion cannot model. Offline multiplier sweep
+  over both captured trace sets selected per-workload factors —
+  `eta_sec_upper = eta_sec × 8` training, `× 2` batch_inference —
+  reaching ~95–100% coverage; verified live at 0.97–1.00 on the
+  final run. Factors are Lab-calibrated, expected to tighten on
+  steadier hardware.
 - **Side finding (fixed):** the harness exposed a real bug —
   `run_batch_inference_daemon` wedged preempted jobs in CHECKPOINTING
   because it never committed cursor progress after `notify_sigterm`;

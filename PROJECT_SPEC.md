@@ -1,6 +1,6 @@
 # ComputeHarbor: Heterogeneous Spot-GPU & Edge LLM Training Infrastructure
 
-- **Model:** Open-Source CLI/Worker + Managed Spot Orchestrator (10-15% savings fee)
+- **Model:** Open-Core CLI/Worker + Managed Spot Orchestrator (10-15% savings fee)
 - **Thesis Alignment:** #65 Better LLM Training Infra, #12 Agent-First Infra, #19 Edge Compute
 - **Full Google Doc Spec:** [ComputeHarbor: Heterogeneous Spot-GPU & Edge LLM Training Infrastructure](https://docs.google.com/document/d/1s5obcXRUxN7rM31n4T1K9j1__7QQ6P8dPOJBbSZa9rg/edit?usp=drivesdk&ouid=110227624285917376281)
 - **Portfolio Strategy:** [00 - Startup & Open-Source Cross-Project Strategy](https://docs.google.com/document/d/12Wpg5mMGnjnl2uhMBTOR0QqRzQj8kwfzTLpvLoRuB5Q/edit?usp=drivesdk&ouid=110227624285917376281)

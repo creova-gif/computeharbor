@@ -29,7 +29,10 @@ the list, sends, and calls are human work (`docs/discovery/`).
 6. ~~**R4 batch-inference chaos trial**~~ — done: OS-level SIGTERM resume
    trial asserts byte-identical output + exact index dedup
    (`tests/chaos/test_batch_inference_preemption.py`).
-7. **ETA calibration (R1)** — predicted vs actual on real runs.
+7. ~~**ETA calibration (R1)**~~ — instrument + Lab measurement done
+   (`experiments/eta-calibration`, EXP-003): cumulative observed-rate
+   estimator shipped; training medAPE ~63–68%, inference ~3–16% on dev
+   machine. Production calibration still needs pilot telemetry.
 8. ~~**Per-workload analytics split**~~ — done: `workload_breakdown` in
    `/v1/analytics/summary` + report panel (#113).
 

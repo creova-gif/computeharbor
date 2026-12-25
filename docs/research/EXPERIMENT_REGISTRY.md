@@ -27,16 +27,50 @@ are recorded too (directive §6).
 - **Result:** placement flips from OCI to AWS once profile loaded.
 - **Status:** verified (PR #97). Unit-level, not fleet-level.
 
-## EXP-003 — ETA bound calibration (partial)
+## EXP-003 — ETA calibration (harness + first Lab measurement)
 
 - **Hypothesis:** autocorrelation-aware bound `n·mean + 1.645σ·√(n(1+ρ)/(1−ρ))`
-  is less conservative than per-step p95 while retaining coverage.
-- **Method:** unit tests on `lag1Autocorr` + forecast path with synthetic
-  step-time series.
-- **Result:** estimator verified sign/clamp/degenerate cases; bound formula
-  implemented (PR #100).
-- **Limitations:** no production-length series yet — coverage vs actual
-  completion times unmeasured. **Open calibration item (R1).**
+  is less conservative than per-step p95 while retaining coverage; and
+  forecast ETAs track actual completion times.
+- **Method (unit):** `lag1Autocorr` + forecast path with synthetic
+  step-time series (PR #100).
+- **Method (live, EXP-003 harness):** `experiments/eta-calibration/run_calibration.py`
+  (`make eta-calibration`) — real serve+worker jobs (training + batch
+  inference, incl. SIGTERM preemption + resume), polls
+  `/v1/analytics/forecast` every 250 ms, scores `eta_sec` /
+  `eta_sec_upper` against actual remaining wall-clock time.
+- **Result (unit):** estimator verified sign/clamp/degenerate cases;
+  bound formula implemented (PR #100).
+- **Result (Lab, 2026-12-24/25):** three estimator iterations measured
+  live. (1) Instantaneous last-step `step_time_ms` is not viable —
+  GC/scheduling spikes produced ETA swings of ~1 s → ~2800 s (baseline
+  median APE ~80%, upper coverage ~48%). (2) Median-of-series
+  (`smoothed`) and marginal/windowed rates were evaluated via an
+  offline bake-off over captured heartbeat traces
+  (`(step, train_elapsed_sec)` at 0.2 s polling): dev-machine training
+  step times are strongly non-stationary (BLAS warmup, scheduler
+  noise), so marginal rates swing 10–100× between regimes while the
+  cumulative observed rate stays stable. (3) Shipped: cumulative
+  observed wall-clock rate — `ObservedTrainingSeconds() / progress`,
+  folded across preemption attempts (`step_time_source: "rate"`,
+  `TestAnalyticsForecastRate`). Final Lab run
+  (`experiments/eta-calibration/results.json`): training medAPE
+  63–68%, inference medAPE 3–16%; all biases negative
+  (under-estimate). `eta_sec_upper` coverage 0.44–0.74 — below the
+  0.95 target; the bound does not model regime flips or preemption
+  gap time.
+- **Side finding (fixed):** the harness exposed a real bug —
+  `run_batch_inference_daemon` wedged preempted jobs in CHECKPOINTING
+  because it never committed cursor progress after `notify_sigterm`;
+  fixed + regression-tested (`worker/tests/test_daemon.py`).
+- **Limitations:** Lab class — dev machine, synthetic workloads,
+  single node, local SIGTERM only. ~65% training medAPE is dominated
+  by machine-contention regime flips, not estimator defect; real GPU
+  nodes with steadier step times should calibrate far better, but that
+  is unverified. Rerun on pilot hardware before claiming calibrated
+  ETAs externally.
+- **Status:** instrument + Lab measurement complete (roadmap P2 #7);
+  production calibration still open (needs pilot telemetry).
 
 ## EXP-004 — Billing aggregation correctness
 

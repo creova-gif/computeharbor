@@ -377,6 +377,19 @@ def run_batch_inference_daemon(
 
     if manifest.preempted:
         client.notify_sigterm(job_id)
+        # The lease is now CHECKPOINTING; commit cursor progress so it
+        # transitions to MIGRATING for resume. Without this the job wedges
+        # in CHECKPOINTING (the lease reaper only handles RUNNING).
+        with contextlib.suppress(ControlPlaneError, OSError):
+            client.commit_checkpoint(
+                job_id=job_id,
+                step=manifest.processed_count,
+                epoch=0,
+                loss=0.0,
+                safetensors_uri=f"file://{ckpt_dir / 'output.jsonl'}",
+                manifest_uri=f"file://{ckpt_dir / 'batch_cursor.manifest.json'}",
+                flush_latency_ms=int(round(manifest.flush_duration_ms)),
+            )
         return manifest
 
     client.commit_checkpoint(

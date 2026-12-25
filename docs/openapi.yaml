@@ -1933,7 +1933,7 @@ components:
         step_time_ms:
           type: number
           format: double
-          description: Step time used for the ETA (measured telemetry or historical average).
+          description: Step time used for the ETA — cumulative observed wall-clock rate (active seconds / steps done) when enough progress exists, else median of retained step-time samples, measured telemetry, or historical average.
         step_time_std_ms:
           type: number
           format: double
@@ -1944,7 +1944,7 @@ components:
           description: Lag-1 autocorrelation of the job's retained step-time series (clamped [-0.95, 0.95]); absent with fewer than 8 samples.
         step_time_source:
           type: string
-          enum: [measured, historical]
+          enum: [rate, smoothed, measured, historical]
         eta_sec:
           type: number
           format: double

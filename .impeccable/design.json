@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T00:00:00Z",
+  "title": "Design System: ComputeHarbor",
+  "extensions": {
+    "colorMeta": {
+      "basalt": {
+        "role": "neutral",
+        "displayName": "Basalt",
+        "tonalRamp": [
+          "#0B0F0E",
+          "#131917",
+          "#1C2623",
+          "#2C3833",
+          "#3E4A45",
+          "#5A6663",
+          "#8A9A93",
+          "#A8B4AE",
+          "#D8D4C6",
+          "#F2EEE3"
+        ]
+      },
+      "patina": {
+        "role": "primary",
+        "displayName": "Patina",
+        "tonalRamp": [
+          "#123B32",
+          "#1F5A4C",
+          "#2E7D6B",
+          "#3E9783",
+          "#4AAB8F",
+          "#6FBFA9",
+          "#8FD9C8",
+          "#B5E8DC",
+          "#DFF5EE",
+          "#EFFAF7"
+        ]
+      },
+      "copper": {
+        "role": "secondary",
+        "displayName": "Copper",
+        "tonalRamp": [
+          "#3D2417",
+          "#5C3A24",
+          "#7A4E30",
+          "#96522A",
+          "#B26A3B",
+          "#C9854F",
+          "#D08A54",
+          "#E0A875",
+          "#EFC9A4",
+          "#F7E8D8"
+        ]
+      },
+      "ochre": {
+        "role": "tertiary",
+        "displayName": "Ochre",
+        "tonalRamp": [
+          "#3A2C10",
+          "#57431A",
+          "#7A5F22",
+          "#96771F",
+          "#C08A28",
+          "#D4A03F",
+          "#E0B45C",
+          "#EBD08A",
+          "#F5E3B8",
+          "#FBF3DC"
+        ]
+      },
+      "rust": {
+        "role": "tertiary",
+        "displayName": "Rust",
+        "tonalRamp": [
+          "#3D1F16",
+          "#5C2E20",
+          "#7A3C2A",
+          "#96522A",
+          "#B0492F",
+          "#C96045",
+          "#E07A5E",
+          "#EC9C85",
+          "#F4C2B0",
+          "#FAE4DC"
+        ]
+      },
+      "slate": {
+        "role": "tertiary",
+        "displayName": "Slate",
+        "tonalRamp": [
+          "#1E2B33",
+          "#2A3D48",
+          "#3A5060",
+          "#4E7183",
+          "#6393A8",
+          "#6E93A8",
+          "#8FB4C4",
+          "#B4D2DE",
+          "#DCEBF2",
+          "#EFF6FA"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headlines only; tight negative tracking."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section and panel titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Prose and UI copy; 12px floor for secondary text."
+      },
+      "label-mono": {
+        "displayName": "Label Mono",
+        "purpose": "Metrics, flags, timestamps, uppercase tracked labels."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "state-pulse",
+        "value": "opacity pulse on live status dots",
+        "purpose": "Signal liveness without layout shift."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "console-collapse",
+        "value": "1100px"
+      },
+      {
+        "name": "marketing-collapse",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button (site)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Marketing CTA on dark surfaces.",
+      "html": "<button class=\"ds-btn-primary\">Start orchestrating</button>",
+      "css": ".ds-btn-primary { background: #2E7D6B; color: #FBFAF5; font-family: Inter, system-ui, sans-serif; font-size: 15px; font-weight: 600; padding: 16px 28px; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; } .ds-btn-primary:hover { background: #1F5A4C; } .ds-btn-primary:focus-visible { outline: 2px solid #4AAB8F; outline-offset: 2px; }"
+    },
+    {
+      "name": "Bone Button",
+      "kind": "button",
+      "refersTo": "button-bone",
+      "description": "Light fill on dark nav; hover keeps dark text.",
+      "html": "<button class=\"ds-btn-bone\">Get started</button>",
+      "css": ".ds-btn-bone { background: #F2EEE3; color: #131917; font-family: Inter, system-ui, sans-serif; font-size: 14px; font-weight: 600; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; } .ds-btn-bone:hover { background: #DDD9CB; color: #131917; } .ds-btn-bone:focus-visible { outline: 2px solid #4AAB8F; outline-offset: 2px; }"
+    },
+    {
+      "name": "Console Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary-console",
+      "description": "Ops-console action; bright patina for contrast on basalt.",
+      "html": "<button class=\"ds-btn-console\">Submit job</button>",
+      "css": ".ds-btn-console { background: #6FBFA9; color: #0E1A16; font-family: \"JetBrains Mono\", ui-monospace, monospace; font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; } .ds-btn-console:hover { background: #8FD9C8; } .ds-btn-console:focus-visible { outline: 2px solid #6FBFA9; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "description": "Secondary action; border-only on dark.",
+      "html": "<button class=\"ds-btn-ghost\">$ computeharbor serve</button>",
+      "css": ".ds-btn-ghost { background: transparent; color: #F2EEE3; border: 1px solid #2C3833; font-family: \"JetBrains Mono\", ui-monospace, monospace; font-size: 15px; padding: 16px 28px; border-radius: 4px; cursor: pointer; } .ds-btn-ghost:hover { border-color: #A8B4AE; } .ds-btn-ghost:focus-visible { outline: 2px solid #6FBFA9; outline-offset: 2px; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Basalt-2 panel with hairline border and state-colored tag.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-tag\">01 · SIGTERM</div><h3 class=\"ds-card-title\">The tide goes out</h3><p class=\"ds-card-body\">Provider issues a 30-second eviction notice.</p></div>",
+      "css": ".ds-card { background: #1C2623; border: 1px solid #2C3833; border-radius: 8px; padding: 32px; font-family: Inter, system-ui, sans-serif; color: #F2EEE3; } .ds-card-tag { font-family: \"JetBrains Mono\", ui-monospace, monospace; font-size: 13px; color: #E07A5E; } .ds-card-title { font-family: \"Space Grotesk\", system-ui, sans-serif; font-size: 20px; font-weight: 600; margin: 0; } .ds-card-body { font-size: 14px; line-height: 1.55; color: #A8B4AE; margin: 0; }"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Job lifecycle state chip; color maps to stateMap.",
+      "html": "<span class=\"ds-pill ds-pill-running\">RUNNING</span>",
+      "css": ".ds-pill { display: inline-block; padding: 3px 10px; border-radius: 9999px; font-family: \"JetBrains Mono\", ui-monospace, monospace; font-size: 11px; font-weight: 600; background: #2C3833; color: #A8B4AE; } .ds-pill-running { background: rgba(78,113,131,0.18); color: #6E93A8; border: 1px solid rgba(78,113,131,0.5); } .ds-pill-running:focus-visible { outline: 2px solid #6FBFA9; }"
+    },
+    {
+      "name": "Table Header",
+      "kind": "custom",
+      "description": "Console table chrome: uppercase mono header over hairline rows.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Job</th><th>Status</th><th>ETA</th></tr></thead><tbody><tr><td>job-001</td><td>RUNNING</td><td>42m</td></tr></tbody></table>",
+      "css": ".ds-table { width: 100%; border-collapse: collapse; font-family: \"JetBrains Mono\", ui-monospace, monospace; font-size: 12px; color: #A8B4AE; } .ds-table th { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #8A9A93; text-align: left; padding: 8px 12px; border-bottom: 1px solid #2C3833; } .ds-table td { padding: 10px 12px; border-bottom: 1px solid #2C3833; color: #A8B4AE; } .ds-table tr:last-child td { border-bottom: none; }"
+    },
+    {
+      "name": "Terminal Window",
+      "kind": "custom",
+      "description": "Signature console chrome for CLI examples.",
+      "html": "<div class=\"ds-term\"><div class=\"ds-term-bar\"><span class=\"ds-dot ds-r\"></span><span class=\"ds-dot ds-o\"></span><span class=\"ds-dot ds-g\"></span><span class=\"ds-term-title\">zsh — computeharbor</span></div><div class=\"ds-term-body\"><span class=\"ds-prompt\">$</span> computeharbor serve -addr :8080</div></div>",
+      "css": ".ds-term { background: #1C2623; border: 1px solid #2C3833; border-radius: 8px; overflow: hidden; font-family: \"JetBrains Mono\", ui-monospace, monospace; } .ds-term-bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #2C3833; } .ds-dot { width: 10px; height: 10px; border-radius: 50%; } .ds-r { background: #B0492F; } .ds-o { background: #C08A28; } .ds-g { background: #2E7D6B; } .ds-term-title { font-size: 12px; color: #8A9A93; margin-left: 8px; } .ds-term-body { padding: 16px 20px; font-size: 13px; color: #F2EEE3; } .ds-prompt { color: #4AAB8F; margin-right: 8px; }"
+    },
+    {
+      "name": "Nav Link",
+      "kind": "nav",
+      "description": "Top-nav item; active state is color + weight, no underline.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link ds-active\" href=\"#\">Docs</a><a class=\"ds-nav-link\" href=\"#\">Pricing</a></nav>",
+      "css": ".ds-nav { display: flex; gap: 32px; font-family: Inter, system-ui, sans-serif; } .ds-nav-link { font-size: 14px; color: #A8B4AE; text-decoration: none; } .ds-nav-link:hover { color: #F2EEE3; } .ds-nav-link.ds-active { color: #4AAB8F; font-weight: 600; } .ds-nav-link:focus-visible { outline: 2px solid #6FBFA9; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Harbor at Night",
+    "overview": "ComputeHarbor's surfaces are working instruments, not marketing theater. Deep basalt fields carry bone-white text the way a night harbor carries running lights: patina marks live/healthy signal, copper marks money, ochre marks in-flight work, rust marks failure, slate marks queued or migrating capacity. Every accent color doubles as a state color, so the palette an operator learns on the marketing page is the same palette the console uses during an incident. The system is flat, hairline-bordered, and monospace-annotated.",
+    "keyCharacteristics": [
+      "Dark-first basalt surfaces; bone is the light-mode paper tone.",
+      "One accent family (patina) for action/health; semantic hues reserved for state.",
+      "JetBrains Mono for every label, metric, flag, and code path.",
+      "Flat surfaces divided by 1px hairlines, not shadows.",
+      "Radii are small and functional: 8px cards, 4-6px controls, pill status chips."
+    ],
+    "rules": [
+      {
+        "name": "The State-Is-Color Rule",
+        "body": "Every semantic hue maps to a job lifecycle state via stateMap in docs/brand/tokens.json. Never reuse a state color decoratively.",
+        "section": "colors"
+      },
+      {
+        "name": "The Text-Variant Rule",
+        "body": "Brand accents are fill colors, not text colors. When an accent renders as text on basalt/bone, use the *-text variant that holds 4.5:1.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do use the *-text accent variants whenever an accent color renders as text.",
+      "Do keep functional text at >=11px and body copy at >=12px.",
+      "Do label evidence class (Lab/Pilot/Production) wherever a number is shown.",
+      "Do use hairline borders and tonal steps for separation; the system is flat.",
+      "Do keep the console a single server-rendered HTML artifact."
+    ],
+    "donts": [
+      "Don't use raw patina/copper/rust/slate as text on dark or light surfaces.",
+      "Don't add box-shadow, gradients, glassmorphism, or rounded side-tab accent bars.",
+      "Don't place a tiny tracked uppercase label directly above a heading.",
+      "Don't introduce fonts beyond Space Grotesk / Inter / JetBrains Mono.",
+      "Don't fabricate testimonials, benchmarks, or customer outcomes."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "a27a33cd1e7e5d9d96f61b26af318fe5f4f46ffb3d925e263103e32c95118efe"
+  }
+}
